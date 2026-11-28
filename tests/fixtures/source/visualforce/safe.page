@@ -1,0 +1,6 @@
+<apex:page>
+  <apex:outputText escape="true" value="{!account.Name}" />
+  <script>
+    var encoded = '{!JSENCODE(account.Name)}';
+  </script>
+</apex:page>

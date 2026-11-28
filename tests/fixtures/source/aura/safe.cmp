@@ -1,0 +1,3 @@
+<aura:component>
+    <div>{!v.html}</div>
+</aura:component>

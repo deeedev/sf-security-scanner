@@ -1,0 +1,8 @@
+<apex:page action="{!init}">
+  <apex:outputText escape="false" value="{!account.Name}" />
+  <!-- <apex:outputText escape="false" value="{!ignored}" /> -->
+  <script>
+    var encoded = '{!JSENCODE(account.Name)}';
+    var raw = '{!account.Name}';
+  </script>
+</apex:page>
