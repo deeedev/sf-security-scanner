@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+reports/
+sfsec-report-*/
+*.snapshot.json
+testorg/.sf/
+testorg/.sfdx/
+.DS_Store
