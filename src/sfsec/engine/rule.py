@@ -106,6 +106,7 @@ def build_finding(
     affected: list[AffectedItem],
     evidence: dict[str, object] | None = None,
     severity: Severity | None = None,
+    title: str | None = None,
     description: str | None = None,
     risk: str | None = None,
     remediation: str | None = None,
@@ -117,7 +118,7 @@ def build_finding(
     shown = affected[:AFFECTED_LIMIT]
     return Finding(
         rule_id=rule_def.id,
-        title=rule_def.title,
+        title=title or rule_def.title,
         severity=severity or rule_def.severity,
         category=rule_def.category,
         status=Status.FAIL,

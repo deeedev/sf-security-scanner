@@ -1,7 +1,12 @@
-"""Build the three phase-1 snapshot fixtures.
+"""Build the three snapshot fixtures.
 
 Records are the post-collection shape: attributes already removed, public-link
 URLs already host-only, and health-check risks already carrying ``risk``.
+``insecure_org`` contains the data that makes every rule fail (Health Check
+fallbacks fail when that dataset is hidden). ``hardened_org`` does not.
+``low_privilege_user`` keeps the hardened records, marks the low-privilege
+datasets unavailable, and uses weak session and password settings so the
+fallback rules run.
 """
 
 from __future__ import annotations
@@ -28,17 +33,23 @@ USER_B = "005USER00000002"
 USER_C = "005USER00000003"
 USER_D = "005USER00000004"
 USER_E = "005USER00000005"
+USER_TEST = "005USER00000006"
+USER_NEVER = "005USER00000007"
+USER_API = "005USER00000008"
+USER_CLONE = "005USER00000009"
+USER_SSO = "005USER00000010"
 GUEST_USER = "005GUEST0000001"
 PROFILE_ADMIN = "00eADMIN0000001"
 PROFILE_STD = "00eSTD000000001"
 PROFILE_GUEST = "00eGUEST0000001"
-PS_A = "0PSMAD000000001"
-PS_B = "0PSMAD000000002"
-PS_C = "0PSMAD000000003"
-PS_D = "0PSMAD000000004"
+PROFILE_CLONE = "00eCLONE0000001"
+PS_ADMIN = "0PSADMIN0000001"
 PS_STD = "0PSSTD000000001"
 PS_GUEST = "0PSGUEST0000001"
+PS_CLONE = "0PSCLONE0000001"
+PS_POWER = "0PSPOWER0000001"
 OBJ_GUEST = "110GUEST0000001"
+OBJ_VIEW = "110VIEW00000001"
 OBJ_SAFE = "110SAFE00000001"
 REMOTE_UNSAFE = "0rpUNSAFE000001"
 REMOTE_HTTP = "0rpHTTP00000001"
@@ -49,7 +60,9 @@ APEX_LEAK = "01pLEAK00000001"
 APEX_SAFE = "01pSAFE00000001"
 CONTENT_OPEN = "05DOPEN00000001"
 CONTENT_SAFE = "05DSAFE00000001"
+FLOW_ID = "300FLOW00000001"
 COLLECTED_AT = "2026-11-28T10:00:00Z"
+_SOURCE = Path(__file__).resolve().parent / "fixtures" / "source"
 
 LOW_UNAVAILABLE = {
     "health_check": "INSUFFICIENT_ACCESS: Modify All Data is required",
@@ -69,22 +82,23 @@ LOW_UNAVAILABLE = {
     "lwc_sources": "INSUFFICIENT_ACCESS: source is not visible",
 }
 
-_LEAK_APEX = """public without sharing class Leak {
-    @AuraEnabled
-    public static String go() {
-        String password = 'hunter2secret';
-        String access = 'AKIAEXAMPLEKEY000000';
-        return access;
-    }
-}
-"""
-
-_SAFE_APEX = """public with sharing class Safe {
-    public static String go() {
-        return 'ok';
-    }
-}
-"""
+_PERM_KEYS = (
+    "PermissionsModifyAllData",
+    "PermissionsViewAllData",
+    "PermissionsAuthorApex",
+    "PermissionsManageUsers",
+    "PermissionsPasswordNeverExpires",
+    "PermissionsExportReport",
+    "PermissionsApiEnabled",
+    "PermissionsApiUserOnly",
+    "PermissionsBypassMFAForUiLogins",
+    "PermissionsViewAllUsers",
+    "PermissionsAssignPermissionSets",
+    "PermissionsManageProfilesPermissionsets",
+    "PermissionsCustomizeApplication",
+    "PermissionsViewSetup",
+    "PermissionsViewAllForeignKeyNames",
+)
 
 
 def build_snapshot(kind: str) -> Snapshot:
@@ -93,6 +107,7 @@ def build_snapshot(kind: str) -> Snapshot:
         raise ValueError(kind)
     load_datasets()
     records = _records(kind)
+    insecure = kind == "insecure_org"
     datasets: dict[str, DatasetSnapshot] = {}
     for dataset in all_datasets():
         reason = LOW_UNAVAILABLE.get(dataset.name) if kind == "low_privilege_user" else None
@@ -122,7 +137,7 @@ def build_snapshot(kind: str) -> Snapshot:
                 id=ORG_ID,
                 name="Example Org",
                 edition="Developer Edition",
-                is_sandbox=False,
+                is_sandbox=insecure,
                 instance="NA1",
                 namespace=None,
             ),
@@ -132,7 +147,7 @@ def build_snapshot(kind: str) -> Snapshot:
                 profile="System Administrator",
                 has_modify_all_data=True,
                 has_view_setup=True,
-                has_manage_mfa_api=False,
+                has_manage_mfa_api=kind != "low_privilege_user",
             ),
             api_calls=87,
             options=SnapshotOptions(include_source=kind != "low_privilege_user", redact_pii=False),
@@ -151,264 +166,63 @@ def write_fixtures(directory: Path) -> None:
 
 def _records(kind: str) -> dict[str, list[dict[str, Any]]]:
     insecure = kind == "insecure_org"
-    users = _users(insecure)
-    permsets = _permsets(insecure)
     return {
-        "organization": [_organization()],
+        "organization": [_organization(insecure)],
         "scanning_user": [_scanning_user()],
-        "health_check": [{"Id": "0HC000000000001", "Score": 40 if insecure else 92, "DurableId": "hc-1"}],
-        "health_check_risks": [
-            {
-                "DurableId": "risk-session",
-                "RiskType": "HIGH_RISK" if insecure else "MEETS_STANDARD",
-                "Setting": "SessionTimeout",
-                "SettingGroup": "SessionSettings",
-                "OrgValue": "24" if insecure else "2",
-                "StandardValue": "2",
-                "risk": "HIGH_RISK" if insecure else "MEETS_STANDARD",
-            }
-        ],
-        "users": users,
-        "user_logins": [{"UserId": USER_A, "IsFrozen": False, "IsPasswordLocked": False}],
-        "permission_sets": permsets,
-        "permission_set_assignments": [
-            {"Id": "0Pa000000000001", "AssigneeId": USER_A, "PermissionSetId": PS_A, "PermissionSetGroupId": None}
-        ],
+        "health_check": [_health_score(insecure)],
+        "health_check_risks": _risks(insecure),
+        "users": _users(insecure),
+        "user_logins": _logins(insecure),
+        "permission_sets": _permsets(insecure),
+        "permission_set_assignments": _assignments(insecure),
         "object_permissions": _object_permissions(insecure),
-        "field_permissions_guest": [
-            {
-                "ParentId": PS_GUEST,
-                "SobjectType": "Account",
-                "Field": "Account.Name",
-                "PermissionsRead": True,
-                "PermissionsEdit": insecure,
-            }
-        ],
-        "setup_entity_access": [
-            {"ParentId": PS_A, "SetupEntityId": APEX_LEAK if insecure else APEX_SAFE, "SetupEntityType": "ApexClass"}
-        ],
-        "mfa_methods": [{"UserId": USER_A, "HasTotp": True, "HasSalesforceAuthenticator": not insecure}],
-        "login_history": [
-            {
-                "UserId": USER_A,
-                "LoginTime": "2026-11-27T09:00:00Z",
-                "LoginType": "Application",
-                "Status": "Success",
-                "SourceIp": "203.0.113.10",
-                "Application": "Browser",
-                "TlsProtocol": "TLS 1.2",
-            }
-        ],
-        "setup_audit_trail": [
-            {
-                "Id": "0At000000000001",
-                "Action": "changedpassword",
-                "Section": "Manage Users",
-                "Display": "Changed password policy",
-                "CreatedDate": "2026-11-01T00:00:00Z",
-                "CreatedById": USER_A,
-                "CreatedBy": {"Username": "ada@example.test"},
-                "DelegateUser": None,
-            }
-        ],
-        "security_settings": [_security(insecure)],
-        "profiles_metadata": [
-            {
-                "fullName": "Admin",
-                "userLicense": "Salesforce",
-                "custom": False,
-                "loginHours": {},
-                "loginIpRanges": [{"startAddress": "198.51.100.8", "endAddress": "198.51.100.20"}],
-            }
-        ],
-        "sharing_models": [
-            {
-                "QualifiedApiName": "Account",
-                "InternalSharingModel": "Private",
-                "ExternalSharingModel": "Private",
-                "IsCustomizable": True,
-            }
-        ],
-        "sharing_rules": [
-            {
-                "fullName": "Account.Team",
-                "sharingCriteriaRules": [
-                    {
-                        "fullName": "Team",
-                        "label": "Team",
-                        "accessLevel": "Read",
-                        "sharedTo": {"allInternalUsers": True},
-                        "booleanFilter": None,
-                        "description": "Internal read",
-                        "criteriaItems": [{"field": "Name", "operation": "equals", "value": "Example"}],
-                    }
-                ],
-                "sharingOwnerRules": [],
-                "sharingGuestRules": [],
-            }
-        ],
-        "sites": [
-            {
-                "Id": "0DM000000000001",
-                "Name": "Customer",
-                "Subdomain": "customer",
-                "UrlPathPrefix": "customer",
-                "Status": "Active",
-                "SiteType": "ChatterNetwork",
-                "GuestUserId": GUEST_USER,
-                "MasterLabel": "Customer",
-            }
-        ],
-        "networks": [
-            {
-                "Id": "0DB000000000001",
-                "Name": "Customer",
-                "Status": "Live",
-                "UrlPathPrefix": "customer",
-                "OptionsGuestFileAccessEnabled": insecure,
-            }
-        ],
-        "connected_apps": [
-            {
-                "Id": "0H4000000000001",
-                "Name": "Example App",
-                "OptionsAllowAdminApprovedUsersOnly": not insecure,
-                "StartUrl": "https://app.example.test",
-            }
-        ],
-        "connected_apps_metadata": [
-            {
-                "fullName": "Example_App",
-                "oauthConfig": {
-                    "scopes": ["Api", "RefreshToken"],
-                    "isAdminApproved": not insecure,
-                    "callbackUrl": "https://app.example.test/callback",
-                    "isSecretRequiredForRefreshToken": True,
-                    "isPkceRequired": not insecure,
-                },
-                "oauthPolicy": {"ipRelaxation": "ENFORCE", "refreshTokenPolicy": "infinite"},
-            }
-        ],
-        "oauth_tokens": [
-            {
-                "Id": "0Oa000000000001",
-                "AppName": "Example App",
-                "UserId": USER_A,
-                "CreatedDate": "2026-01-01T00:00:00Z",
-                "LastUsedDate": "2026-11-01T00:00:00Z",
-                "UseCount": 4,
-            }
-        ],
+        "field_permissions_guest": _field_permissions(insecure),
+        "setup_entity_access": _setup_access(insecure),
+        "mfa_methods": _mfa(insecure),
+        "login_history": _login_history(insecure),
+        "setup_audit_trail": _audit(insecure),
+        "security_settings": [_security(kind)],
+        "profiles_metadata": _profiles(insecure),
+        "sharing_models": _sharing_models(insecure),
+        "sharing_rules": _sharing_rules(insecure),
+        "sites": _sites(insecure),
+        "networks": _networks(insecure),
+        "connected_apps": [_connected_app(insecure)],
+        "connected_apps_metadata": [_connected_metadata(insecure)],
+        "oauth_tokens": [_token(insecure)],
         "remote_sites": _remote_sites(insecure),
-        "csp_trusted_sites": [
-            {
-                "Id": "0cs000000000001",
-                "DeveloperName": "App",
-                "EndpointUrl": "https://app.example.test",
-                "IsActive": True,
-                "Context": "All",
-                "IsApplicableToConnectSrc": True,
-            }
-        ],
-        "cors_origins": [{"fullName": "https://app.example.test", "urlPattern": "https://app.example.test"}],
-        "named_credentials": [
-            {
-                "Id": "0XA000000000001",
-                "DeveloperName": "Billing",
-                "Endpoint": "https://billing.example.test",
-                "PrincipalType": "NamedUser",
-                "NamespacePrefix": None,
-            }
-        ],
+        "csp_trusted_sites": [_csp(insecure)],
+        "cors_origins": [_cors(insecure)],
+        "named_credentials": [_named(insecure)],
         "certificates": [_certificate(insecure)],
-        "saml_sso": [
-            {
-                "fullName": "ExampleSSO",
-                "issuer": "https://idp.example.test",
-                "samlVersion": "SAML 2.0",
-                "requestSignatureMethod": "RSA-SHA256",
-            }
-        ],
-        "auth_providers": [
-            {
-                "Id": "0SO000000000001",
-                "DeveloperName": "ExampleAuth",
-                "ProviderType": "OpenIdConnect",
-                "RegistrationHandlerId": None,
-                "ExecutionUserId": USER_A,
-            }
-        ],
-        "installed_packages": [
-            {
-                "Id": "0A3000000000001",
-                "SubscriberPackage": {"NamespacePrefix": "ex", "Name": "Example Package"},
-                "SubscriberPackageVersion": {"Name": "1.2", "MajorVersion": "1", "MinorVersion": "2"},
-            }
-        ],
+        "saml_sso": [_saml(insecure)],
+        "auth_providers": [_auth_provider(insecure)],
+        "installed_packages": _packages(insecure),
         "apex_classes": [_apex(insecure)],
-        "apex_triggers": [
-            {
-                "Id": "01q000000000001",
-                "Name": "AccountTrigger",
-                "Body": "trigger AccountTrigger on Account (before insert) { }",
-                "TableEnumOrId": "Account",
-                "ApiVersion": "62.0",
-            }
-        ],
-        "visualforce_pages": [
-            {"Id": "066000000000001", "Name": "Hello", "Markup": "<apex:page>hello</apex:page>", "ApiVersion": "62.0"}
-        ],
-        "visualforce_components": [
-            {"Id": "099000000000001", "Name": "Box", "Markup": "<apex:component>box</apex:component>"}
-        ],
-        "aura_sources": [
-            {
-                "Id": "0Ad000000000001",
-                "DefType": "CONTROLLER",
-                "Source": "({ doInit: function(cmp) {} })",
-                "AuraDefinitionBundle": {"DeveloperName": "Example"},
-            }
-        ],
-        "lwc_sources": [
-            {
-                "Id": "0Rd000000000001",
-                "FilePath": "lwc/example/example.js",
-                "Source": "export default class Example {}",
-                "LightningComponentBundle": {"DeveloperName": "example"},
-            }
-        ],
-        "trace_flags": [
-            {
-                "Id": "7tf000000000001",
-                "TracedEntityId": USER_A,
-                "LogType": "USER_DEBUG",
-                "StartDate": "2026-11-01T00:00:00Z",
-                "ExpirationDate": "2026-11-02T00:00:00Z",
-                "DebugLevelId": "7dl000000000001",
-            }
-        ],
+        "apex_triggers": [_trigger()],
+        "visualforce_pages": [_page(insecure)],
+        "visualforce_components": [_component()],
+        "aura_sources": [_aura(insecure)],
+        "lwc_sources": _lwc(insecure),
+        "trace_flags": _traces(insecure),
         "content_distributions": [_content(insecure)],
-        "public_documents": [{"Id": "015000000000001", "Name": "Logo", "Type": "png", "FolderId": "00l000000000001"}],
-        "event_log_files": [{"count": 4 if insecure else 12}],
-        "transaction_security_policies": [
-            {
-                "Id": "0TP000000000001",
-                "DeveloperName": "BlockExport",
-                "State": "Enabled" if not insecure else "Disabled",
-                "Type": "ReportEvent",
-                "Action": "Block",
-            }
-        ],
-        "encryption_secrets": [{"Id": "0TS000000000001", "Type": "Data", "Status": "Active"}],
+        "public_documents": _documents(insecure),
+        "event_log_files": [{"count": 0 if insecure else 12}],
+        "transaction_security_policies": [_transaction(insecure)],
+        "encryption_secrets": [_secret(insecure)],
     }
 
 
-def _organization() -> dict[str, Any]:
+def _src(name: str) -> str:
+    return (_SOURCE / name).read_text(encoding="utf-8")
+
+
+def _organization(insecure: bool) -> dict[str, Any]:
     return {
         "Id": ORG_ID,
         "Name": "Example Org",
         "OrganizationType": "Developer Edition",
-        "IsSandbox": False,
+        "IsSandbox": insecure,
         "InstanceName": "NA1",
         "NamespacePrefix": None,
         "DefaultAccountAccess": "None",
@@ -433,7 +247,45 @@ def _scanning_user() -> dict[str, Any]:
         "has_modify_all_data": True,
         "has_view_setup": True,
         "has_manage_mfa_api": False,
-        "permission_set_ids": [PS_A],
+        "permission_set_ids": [PS_ADMIN],
+    }
+
+
+def _health_score(insecure: bool) -> dict[str, Any]:
+    return {"Id": "0HC000000000001", "Score": 40 if insecure else 92, "DurableId": "hc-1"}
+
+
+def _risks(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            {
+                "DurableId": "risk-ok",
+                "RiskType": "MEETS_STANDARD",
+                "Setting": "SessionTimeout",
+                "SettingGroup": "Session Settings",
+                "OrgValue": "2 hours",
+                "StandardValue": "2 hours",
+                "risk": "MEETS_STANDARD",
+            }
+        ]
+    return [
+        _risk("risk-high", "HIGH_RISK", "Session Settings", "Session timeout", "24 hours", "2 hours"),
+        _risk("risk-med", "MEDIUM_RISK", "Password Policies", "Minimum password length", "5", "8"),
+        _risk("risk-low", "LOW_RISK", "Session Settings", "Lock sessions to IP", "Disabled", "Enabled"),
+        _risk("risk-info", "INFORMATIONAL", "Session Settings", "Cache", "On", "Off"),
+        _risk("risk-ok", "MEETS_STANDARD", "Session Settings", "CSRF", "On", "On"),
+    ]
+
+
+def _risk(item_id: str, risk: str, group: str, setting: str, org: str, standard: str) -> dict[str, Any]:
+    return {
+        "DurableId": item_id,
+        "RiskType": risk,
+        "SettingGroup": group,
+        "Setting": setting,
+        "OrgValue": org,
+        "StandardValue": standard,
+        "risk": risk,
     }
 
 
@@ -441,23 +293,57 @@ def _users(insecure: bool) -> list[dict[str, Any]]:
     recent = "2026-11-20T10:00:00Z"
     stale = "2020-01-15T00:00:00Z"
     rows = [
-        _user(USER_A, "ada@example.test", PROFILE_ADMIN, recent, "Standard"),
-        _user(USER_B, "bea@example.test", PROFILE_ADMIN, recent, "Standard"),
-        _user(USER_C, "cy@example.test", PROFILE_ADMIN, recent, "Standard"),
+        _user(USER_A, "ada@example.test", PROFILE_ADMIN, "System Administrator", recent, "Standard"),
+        _user(USER_B, "bea@example.test", PROFILE_ADMIN, "System Administrator", recent, "Standard"),
+        _user(USER_C, "cy@example.test", PROFILE_ADMIN, "System Administrator", recent, "Standard"),
         _user(
             USER_D,
             "dee@example.test",
             PROFILE_ADMIN if insecure else PROFILE_STD,
+            "System Administrator" if insecure else "Standard User",
             stale if insecure else recent,
             "Standard",
         ),
-        _user(USER_E, "eli@example.test", PROFILE_STD, recent, "Standard"),
-        _user(GUEST_USER, "guest@example.test", PROFILE_GUEST, None if insecure else recent, "Guest"),
+        _user(USER_E, "eli@example.test", PROFILE_STD, "Standard User", recent, "Standard"),
+        _user(
+            GUEST_USER,
+            "guest@example.test",
+            PROFILE_GUEST,
+            "Guest User",
+            None if insecure else recent,
+            "Guest",
+        ),
     ]
+    if insecure:
+        rows.extend(
+            [
+                _user(USER_TEST, "test@example.test", PROFILE_STD, "Standard User", recent, "Standard"),
+                _user(USER_NEVER, "never@example.test", PROFILE_STD, "Standard User", None, "Standard"),
+                _user(USER_API, "api.sync@example.test", PROFILE_ADMIN, "System Administrator", recent, "Standard"),
+                _user(USER_CLONE, "clone@example.test", PROFILE_CLONE, "Cloned Admin", recent, "Standard"),
+                _user(
+                    USER_SSO,
+                    "sso@example.test",
+                    PROFILE_STD,
+                    "Standard User",
+                    recent,
+                    "Standard",
+                    federation="idp-user-1",
+                ),
+            ]
+        )
     return rows
 
 
-def _user(user_id: str, username: str, profile_id: str, last_login: str | None, user_type: str) -> dict[str, Any]:
+def _user(
+    user_id: str,
+    username: str,
+    profile_id: str,
+    profile_name: str,
+    last_login: str | None,
+    user_type: str,
+    federation: str | None = None,
+) -> dict[str, Any]:
     return {
         "Id": user_id,
         "Username": username,
@@ -466,57 +352,142 @@ def _user(user_id: str, username: str, profile_id: str, last_login: str | None, 
         "IsActive": True,
         "UserType": user_type,
         "ProfileId": profile_id,
-        "Profile": {"Name": "Guest" if user_type == "Guest" else "System Administrator", "UserType": user_type},
+        "Profile": {"Name": profile_name, "UserType": user_type},
         "LastLoginDate": last_login,
         "CreatedDate": "2024-01-01T00:00:00Z",
+        "FederationIdentifier": federation,
     }
+
+
+def _logins(insecure: bool) -> list[dict[str, Any]]:
+    frozen = {USER_E} if insecure else set()
+    users = _users(insecure)
+    return [{"UserId": user["Id"], "IsFrozen": user["Id"] in frozen, "IsPasswordLocked": False} for user in users]
 
 
 def _permsets(insecure: bool) -> list[dict[str, Any]]:
     rows = [
-        _profile_permset(PS_A, PROFILE_ADMIN, "Admin", mad=True),
-        _profile_permset(PS_B, PROFILE_ADMIN, "Admin", mad=True),
-        _profile_permset(PS_C, PROFILE_ADMIN, "Admin", mad=True),
+        _profile_permset(
+            PS_ADMIN,
+            PROFILE_ADMIN,
+            "System Administrator",
+            PermissionsModifyAllData=True,
+            PermissionsViewAllData=insecure,
+            PermissionsManageUsers=True,
+            PermissionsExportReport=insecure,
+            PermissionsViewSetup=True,
+            PermissionsApiEnabled=True,
+        ),
+        _profile_permset(
+            PS_STD,
+            PROFILE_STD,
+            "Standard User",
+            PermissionsPasswordNeverExpires=insecure,
+            PermissionsManageUsers=insecure,
+            PermissionsExportReport=insecure,
+            PermissionsViewSetup=True,
+        ),
+        _profile_permset(
+            PS_GUEST,
+            PROFILE_GUEST,
+            "Guest User",
+            user_type="Guest",
+            PermissionsApiEnabled=insecure,
+            PermissionsViewAllUsers=insecure,
+            PermissionsViewAllForeignKeyNames=insecure,
+        ),
     ]
     if insecure:
-        rows.append(_profile_permset(PS_D, PROFILE_ADMIN, "Admin", mad=True))
-    else:
-        rows.append(_profile_permset(PS_STD, PROFILE_STD, "Standard", mad=False))
-    rows.append(_profile_permset(PS_GUEST, PROFILE_GUEST, "Guest User", mad=False, user_type="Guest"))
+        rows.append(
+            _profile_permset(
+                PS_CLONE,
+                PROFILE_CLONE,
+                "Cloned Admin",
+                PermissionsModifyAllData=True,
+                PermissionsViewAllData=True,
+                PermissionsExportReport=True,
+                PermissionsViewSetup=True,
+            )
+        )
+        rows.append(
+            _permset(
+                PS_POWER,
+                "Superuser",
+                owned=False,
+                PermissionsModifyAllData=True,
+                PermissionsAuthorApex=True,
+                PermissionsBypassMFAForUiLogins=True,
+            )
+        )
     return rows
 
 
 def _profile_permset(
-    perm_id: str,
-    profile_id: str,
-    label: str,
-    *,
-    mad: bool,
-    user_type: str = "Standard",
+    perm_id: str, profile_id: str, label: str, *, user_type: str = "Standard", **flags: bool
 ) -> dict[str, Any]:
-    return {
+    record = _permset(perm_id, label, owned=True, **flags)
+    record["ProfileId"] = profile_id
+    record["Profile"] = {"Name": label, "UserType": user_type}
+    return record
+
+
+def _permset(perm_id: str, label: str, *, owned: bool, **flags: bool) -> dict[str, Any]:
+    record: dict[str, Any] = {
         "Id": perm_id,
         "Name": label.replace(" ", "_"),
         "Label": label,
         "Type": "Regular",
-        "IsOwnedByProfile": True,
-        "ProfileId": profile_id,
-        "Profile": {"Name": label, "UserType": user_type},
-        "PermissionsModifyAllData": mad,
-        "PermissionsViewSetup": user_type != "Guest",
+        "IsOwnedByProfile": owned,
+        "ProfileId": None,
+        "Profile": None,
+        "NamespacePrefix": None,
+        "PermissionSetGroupId": None,
     }
+    for key in _PERM_KEYS:
+        record[key] = False
+    record.update(flags)
+    return record
+
+
+def _assignments(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            {
+                "Id": "0Pa000000000001",
+                "AssigneeId": USER_A,
+                "PermissionSetId": PS_ADMIN,
+                "PermissionSetGroupId": None,
+                "ExpirationDate": "2027-06-01T00:00:00Z",
+            }
+        ]
+    return [
+        {
+            "Id": "0Pa000000000001",
+            "AssigneeId": USER_A,
+            "PermissionSetId": PS_ADMIN,
+            "PermissionSetGroupId": None,
+            "ExpirationDate": None,
+        },
+        {
+            "Id": "0Pa000000000002",
+            "AssigneeId": USER_A,
+            "PermissionSetId": PS_POWER,
+            "PermissionSetGroupId": None,
+            "ExpirationDate": None,
+        },
+    ]
 
 
 def _object_permissions(insecure: bool) -> list[dict[str, Any]]:
-    if insecure:
+    if not insecure:
         return [
             {
-                "Id": OBJ_GUEST,
+                "Id": OBJ_SAFE,
                 "ParentId": PS_GUEST,
-                "SobjectType": "Account",
+                "SobjectType": "Task",
                 "PermissionsRead": True,
                 "PermissionsCreate": False,
-                "PermissionsEdit": True,
+                "PermissionsEdit": False,
                 "PermissionsDelete": False,
                 "PermissionsViewAllRecords": False,
                 "PermissionsModifyAllRecords": False,
@@ -524,26 +495,416 @@ def _object_permissions(insecure: bool) -> list[dict[str, Any]]:
         ]
     return [
         {
-            "Id": OBJ_SAFE,
+            "Id": OBJ_GUEST,
             "ParentId": PS_GUEST,
-            "SobjectType": "Task",
+            "SobjectType": "Account",
+            "PermissionsRead": True,
+            "PermissionsCreate": False,
+            "PermissionsEdit": True,
+            "PermissionsDelete": False,
+            "PermissionsViewAllRecords": False,
+            "PermissionsModifyAllRecords": False,
+        },
+        {
+            "Id": OBJ_VIEW,
+            "ParentId": PS_STD,
+            "SobjectType": "Contact",
             "PermissionsRead": True,
             "PermissionsCreate": False,
             "PermissionsEdit": False,
             "PermissionsDelete": False,
-            "PermissionsViewAllRecords": False,
+            "PermissionsViewAllRecords": True,
             "PermissionsModifyAllRecords": False,
+        },
+    ]
+
+
+def _field_permissions(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            {
+                "ParentId": PS_GUEST,
+                "SobjectType": "Task",
+                "Field": "Task.Subject",
+                "PermissionsRead": True,
+                "PermissionsEdit": False,
+            }
+        ]
+    return [
+        {
+            "ParentId": PS_GUEST,
+            "SobjectType": "Account",
+            "Field": "Account.PersonEmail",
+            "PermissionsRead": True,
+            "PermissionsEdit": False,
+        },
+        {
+            "ParentId": PS_GUEST,
+            "SobjectType": "Account",
+            "Field": "Account.SSN__c",
+            "PermissionsRead": True,
+            "PermissionsEdit": False,
+        },
+    ]
+
+
+def _setup_access(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            {"Id": "0J0SAFE00000001", "ParentId": PS_ADMIN, "SetupEntityId": APEX_SAFE, "SetupEntityType": "ApexClass"}
+        ]
+    return [
+        {"Id": "0J0LEAK00000001", "ParentId": PS_GUEST, "SetupEntityId": APEX_LEAK, "SetupEntityType": "ApexClass"},
+        {"Id": "0J0FLOW00000001", "ParentId": PS_GUEST, "SetupEntityId": FLOW_ID, "SetupEntityType": "FlowDefinition"},
+    ]
+
+
+def _mfa(insecure: bool) -> list[dict[str, Any]]:
+    enrolled = [USER_A, USER_B] if insecure else [USER_A, USER_B, USER_C, USER_D, USER_E]
+    return [{"UserId": user_id, "HasTotp": True, "HasSalesforceAuthenticator": False} for user_id in enrolled]
+
+
+def _login_history(insecure: bool) -> list[dict[str, Any]]:
+    rows = [
+        _login(USER_A, "Application", "Success", "TLS 1.2", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "Browser"),
+    ]
+    if not insecure:
+        return rows
+    rows.append(_login(USER_A, "Application", "Success", "TLSv1.0", "TLS_RSA_WITH_RC4_128_SHA", "Browser"))
+    rows.append(
+        _login(USER_TEST, "Application", "Success", "TLS 1.2", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "Browser")
+    )
+    rows.append(
+        _login(USER_A, "SOAP Partner", "Success", "TLS 1.2", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "Partner")
+    )
+    for index in range(10):
+        rows.append(
+            _login(
+                USER_A,
+                "Application",
+                "Invalid Password",
+                "TLS 1.2",
+                "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+                "Browser",
+                when=f"2026-11-27T09:{index:02d}:00Z",
+            )
+        )
+    return rows
+
+
+def _login(
+    user_id: str,
+    login_type: str,
+    status: str,
+    protocol: str,
+    cipher: str,
+    application: str,
+    when: str = "2026-11-27T09:00:00Z",
+) -> dict[str, Any]:
+    return {
+        "UserId": user_id,
+        "LoginTime": when,
+        "LoginType": login_type,
+        "Status": status,
+        "SourceIp": "203.0.113.10",
+        "Application": application,
+        "TlsProtocol": protocol,
+        "CipherSuite": cipher,
+    }
+
+
+def _audit(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [_audit_row("0At000000000099", "createdReportFolder", "Reports", "Created report folder Quarterly")]
+    rows = [
+        ("0At000000000001", "permsetAssign", "Manage Users", "Assigned permission set Superuser with Modify All Data"),
+        ("0At000000000002", "suOrgAdminLogin", "Manage Users", "Logged in using Login As"),
+        ("0At000000000003", "sessionTimeout", "Security Controls", "Changed session timeout to 24 hours"),
+        ("0At000000000004", "remoteSite", "Security Controls", "Created remote site setting Unsafe"),
+        ("0At000000000005", "sharingRule", "Security Controls", "Changed guest user sharing rule"),
+        ("0At000000000006", "mfaChange", "Security Controls", "Disabled multi-factor authentication"),
+    ]
+    return [_audit_row(*row) for row in rows]
+
+
+def _audit_row(item_id: str, action: str, section: str, display: str) -> dict[str, Any]:
+    return {
+        "Id": item_id,
+        "Action": action,
+        "Section": section,
+        "Display": display,
+        "CreatedDate": "2026-11-01T00:00:00Z",
+        "CreatedById": USER_A,
+        "CreatedBy": {"Username": "ada@example.test"},
+        "DelegateUser": None,
+    }
+
+
+def _security(kind: str) -> dict[str, Any]:
+    if kind == "hardened_org":
+        return {
+            "fullName": "Security",
+            "sessionSettings": {
+                "sessionTimeout": "TwoHours",
+                "lockSessionsToIp": True,
+                "lockSessionsToDomain": True,
+                "forceLogoutOnSessionTimeout": True,
+                "enableClickjackNonsetupSFDC": True,
+                "enableClickjackNonsetupUser": True,
+                "enableClickjackNonsetupUserHeaderless": True,
+                "enableClickjackSetup": True,
+                "enableCSRFOnGet": True,
+                "enableCSRFOnPost": True,
+                "requireHttpOnly": True,
+                "enableXssProtection": True,
+                "enableContentSniffingProtection": True,
+                "enableCacheAndAutocomplete": False,
+                "identityConfirmationOnEmailChange": True,
+                "enforceIpRangesEveryRequest": True,
+                "requireHttps": True,
+                "forceRelogin": True,
+            },
+            "passwordPolicies": {
+                "minimumPasswordLength": "15",
+                "complexity": "AlphaNumeric",
+                "maxLoginAttempts": "ThreeAttempts",
+                "lockoutInterval": "Forever",
+                "historyRestriction": "FivePasswords",
+                "obscureSecretAnswer": True,
+                "expiration": "NinetyDays",
+            },
+            "networkAccess": {"ipRanges": [{"start": "203.0.113.10", "end": "203.0.113.20"}]},
+        }
+    if kind == "low_privilege_user":
+        settings = _weak_session()
+        settings["enableClickjackNonsetupSFDC"] = True
+        settings["enableClickjackNonsetupUser"] = True
+        settings["enableClickjackNonsetupUserHeaderless"] = True
+        settings["enableClickjackSetup"] = True
+        settings["enableCSRFOnGet"] = True
+        settings["enableCSRFOnPost"] = True
+        settings["enableXssProtection"] = True
+        settings["enableContentSniffingProtection"] = True
+        return {
+            "fullName": "Security",
+            "sessionSettings": settings,
+            "passwordPolicies": _weak_passwords(),
+            "networkAccess": {"ipRanges": [{"start": "203.0.113.10", "end": "203.0.113.20"}]},
+        }
+    return {
+        "fullName": "Security",
+        "sessionSettings": _weak_session(),
+        "passwordPolicies": _weak_passwords(),
+        "networkAccess": {"ipRanges": [{"start": "0.0.0.0", "end": "255.255.255.255"}]},
+    }
+
+
+def _weak_session() -> dict[str, Any]:
+    return {
+        "sessionTimeout": "TwentyFourHours",
+        "lockSessionsToIp": False,
+        "lockSessionsToDomain": False,
+        "forceLogoutOnSessionTimeout": False,
+        "enableClickjackNonsetupSFDC": False,
+        "enableClickjackNonsetupUser": False,
+        "enableClickjackNonsetupUserHeaderless": False,
+        "enableClickjackSetup": False,
+        "enableCSRFOnGet": False,
+        "enableCSRFOnPost": False,
+        "requireHttpOnly": False,
+        "enableXssProtection": False,
+        "enableContentSniffingProtection": False,
+        "enableCacheAndAutocomplete": True,
+        "identityConfirmationOnEmailChange": False,
+        "enforceIpRangesEveryRequest": False,
+        "requireHttps": False,
+        "forceRelogin": False,
+    }
+
+
+def _weak_passwords() -> dict[str, Any]:
+    return {
+        "minimumPasswordLength": "5",
+        "complexity": "NoRestriction",
+        "maxLoginAttempts": "NoLimit",
+        "lockoutInterval": "FiveMinutes",
+        "historyRestriction": "NoHistory",
+        "obscureSecretAnswer": False,
+        "expiration": "Never",
+    }
+
+
+def _profiles(insecure: bool) -> list[dict[str, Any]]:
+    tight = [{"startAddress": "198.51.100.8", "endAddress": "198.51.100.20"}]
+    wide = [{"startAddress": "0.0.0.0", "endAddress": "255.255.255.255"}]
+    if not insecure:
+        return [
+            _profile("System Administrator", False, tight),
+            _profile("Standard User", False, tight),
+            _profile("Guest User", False, tight),
+        ]
+    return [
+        _profile("System Administrator", False, []),
+        _profile("Cloned Admin", True, wide),
+        _profile("Standard User", False, tight),
+        _profile("Guest User", False, []),
+    ]
+
+
+def _profile(name: str, custom: bool, ranges: list[dict[str, str]]) -> dict[str, Any]:
+    return {
+        "fullName": name,
+        "userLicense": "Salesforce",
+        "custom": custom,
+        "loginHours": {},
+        "loginIpRanges": ranges,
+    }
+
+
+def _sharing_models(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            _model("Account", "Read", "Private"),
+            _model("Contact", "ControlledByParent", "ControlledByParent"),
+            _model("Secret__c", "Private", "Private"),
+        ]
+    return [
+        _model("Account", "ReadWrite", "Read"),
+        _model("Contact", "Private", "Private"),
+        _model("Secret__c", "Private", "Read"),
+    ]
+
+
+def _model(name: str, internal: str, external: str) -> dict[str, Any]:
+    return {
+        "QualifiedApiName": name,
+        "InternalSharingModel": internal,
+        "ExternalSharingModel": external,
+        "IsCustomizable": True,
+    }
+
+
+def _sharing_rules(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            {
+                "fullName": "Account.Team",
+                "sharingCriteriaRules": [
+                    {
+                        "fullName": "Account.Team",
+                        "label": "Team",
+                        "accessLevel": "Read",
+                        "sharedTo": {"allInternalUsers": True},
+                    }
+                ],
+                "sharingOwnerRules": [],
+                "sharingGuestRules": [],
+            }
+        ]
+    return [
+        {
+            "fullName": "Account.Exposed",
+            "sharingCriteriaRules": [
+                {
+                    "fullName": "Account.Partners",
+                    "accessLevel": "Read",
+                    "sharedTo": {"allPartnerUsers": True},
+                },
+                {
+                    "fullName": "Account.Everyone",
+                    "accessLevel": "Edit",
+                    "sharedTo": {"allInternalUsers": True},
+                },
+            ],
+            "sharingGuestRules": [
+                {
+                    "fullName": "Account.Guest",
+                    "accessLevel": "Read",
+                    "sharedTo": {"guestUser": True},
+                }
+            ],
+            "sharingOwnerRules": [],
         }
     ]
 
 
-def _security(insecure: bool) -> dict[str, Any]:
-    flag = not insecure
+def _sites(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return []
+    return [
+        {
+            "Id": "0DM000000000001",
+            "Name": "Customer",
+            "Subdomain": "customer",
+            "UrlPathPrefix": "customer",
+            "Status": "Active",
+            "SiteType": "ChatterNetwork",
+            "GuestUserId": GUEST_USER,
+            "MasterLabel": "Customer",
+        }
+    ]
+
+
+def _networks(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return []
+    return [
+        {
+            "Id": "0DB000000000001",
+            "Name": "Customer",
+            "Status": "Live",
+            "UrlPathPrefix": "customer",
+            "OptionsSelfRegistrationEnabled": True,
+            "OptionsGuestFileAccessEnabled": True,
+            "OptionsGuestChatterEnabled": True,
+            "OptionsApiAccessEnabled": True,
+        }
+    ]
+
+
+def _connected_app(insecure: bool) -> dict[str, Any]:
     return {
-        "fullName": "Security",
-        "sessionSettings": {"enableCSRFOnGet": flag, "enableCSRFOnPost": flag},
-        "passwordPolicies": {"minimumPasswordLength": "8" if insecure else "12"},
-        "networkAccess": {"ipRanges": [{"start": "203.0.113.10", "end": "203.0.113.20"}]},
+        "Id": "0H4000000000001",
+        "Name": "Loose App" if insecure else "Example App",
+        "OptionsAllowAdminApprovedUsersOnly": not insecure,
+        "StartUrl": "https://app.example.test",
+    }
+
+
+def _connected_metadata(insecure: bool) -> dict[str, Any]:
+    if insecure:
+        return {
+            "fullName": "Loose_App",
+            "oauthConfig": {
+                "scopes": ["Full"],
+                "isAdminApproved": False,
+                "callbackUrl": "https://app.example.test/callback",
+                "isSecretRequiredForRefreshToken": False,
+                "isPkceRequired": False,
+            },
+            "oauthPolicy": {"ipRelaxation": "BYPASS", "refreshTokenPolicy": "infinite"},
+        }
+    return {
+        "fullName": "Example_App",
+        "oauthConfig": {
+            "scopes": ["Api"],
+            "isAdminApproved": True,
+            "callbackUrl": "https://app.example.test/callback",
+            "isSecretRequiredForRefreshToken": True,
+            "isPkceRequired": True,
+        },
+        "oauthPolicy": {"ipRelaxation": "ENFORCE", "refreshTokenPolicy": "specific_lifetime"},
+    }
+
+
+def _token(insecure: bool) -> dict[str, Any]:
+    return {
+        "Id": "0Oa000000000001",
+        "AppName": "Loose App" if insecure else "Example App",
+        "UserId": USER_A,
+        "CreatedDate": "2026-01-01T00:00:00Z",
+        "LastUsedDate": "2025-01-01T00:00:00Z" if insecure else "2026-11-20T00:00:00Z",
+        "UseCount": 4,
     }
 
 
@@ -579,6 +940,51 @@ def _remote_sites(insecure: bool) -> list[dict[str, Any]]:
     ]
 
 
+def _csp(insecure: bool) -> dict[str, Any]:
+    if insecure:
+        return {
+            "Id": "0cs000000000001",
+            "DeveloperName": "Wildcard",
+            "EndpointUrl": "https://*.com",
+            "IsActive": True,
+            "Context": "All",
+            "IsApplicableToConnectSrc": True,
+            "IsApplicableToScriptSrc": True,
+        }
+    return {
+        "Id": "0cs000000000001",
+        "DeveloperName": "App",
+        "EndpointUrl": "https://app.example.test",
+        "IsActive": True,
+        "Context": "All",
+        "IsApplicableToConnectSrc": True,
+        "IsApplicableToScriptSrc": False,
+    }
+
+
+def _cors(insecure: bool) -> dict[str, Any]:
+    pattern = "*" if insecure else "https://app.example.test"
+    return {"fullName": pattern, "urlPattern": pattern}
+
+
+def _named(insecure: bool) -> dict[str, Any]:
+    if insecure:
+        return {
+            "Id": "0XA000000000001",
+            "DeveloperName": "Legacy",
+            "Endpoint": "http://legacy.example.test",
+            "PrincipalType": "PerUser",
+            "NamespacePrefix": None,
+        }
+    return {
+        "Id": "0XA000000000001",
+        "DeveloperName": "Billing",
+        "Endpoint": "https://billing.example.test",
+        "PrincipalType": "NamedUser",
+        "NamespacePrefix": None,
+    }
+
+
 def _certificate(insecure: bool) -> dict[str, Any]:
     if insecure:
         return {
@@ -586,8 +992,8 @@ def _certificate(insecure: bool) -> dict[str, Any]:
             "DeveloperName": "SsoSoon",
             "MasterLabel": "SSO Soon",
             "ExpirationDate": "2026-12-10T00:00:00Z",
-            "KeySize": 2048,
-            "IsPrivateKeyExportable": False,
+            "KeySize": 1024,
+            "IsPrivateKeyExportable": True,
         }
     return {
         "Id": CERT_OK,
@@ -599,10 +1005,160 @@ def _certificate(insecure: bool) -> dict[str, Any]:
     }
 
 
+def _saml(insecure: bool) -> dict[str, Any]:
+    if insecure:
+        return {
+            "fullName": "ExampleSSO",
+            "issuer": "https://idp.example.test",
+            "samlVersion": "1.1",
+            "requestSignatureMethod": "RSA-SHA1",
+        }
+    return {
+        "fullName": "ExampleSSO",
+        "issuer": "https://idp.example.test",
+        "samlVersion": "2.0",
+        "requestSignatureMethod": "RSA-SHA256",
+    }
+
+
+def _auth_provider(insecure: bool) -> dict[str, Any]:
+    if insecure:
+        return {
+            "Id": "0SO000000000001",
+            "DeveloperName": "FacebookLogin",
+            "ProviderType": "Facebook",
+            "RegistrationHandlerId": "01pHANDLER00001",
+            "ExecutionUserId": None,
+        }
+    return {
+        "Id": "0SO000000000001",
+        "DeveloperName": "ExampleAuth",
+        "ProviderType": "OpenIdConnect",
+        "RegistrationHandlerId": None,
+        "ExecutionUserId": USER_A,
+    }
+
+
+def _packages(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return []
+    return [
+        {
+            "Id": "0A3000000000001",
+            "SubscriberPackage": {"NamespacePrefix": "ext", "Name": "Example Package"},
+            "SubscriberPackageVersion": {"Name": "1.2", "MajorVersion": 1, "MinorVersion": 2},
+        },
+        {
+            "Id": "0A3000000000002",
+            "SubscriberPackage": {"NamespacePrefix": None, "Name": "Local Package"},
+            "SubscriberPackageVersion": {"Name": "1.0", "MajorVersion": 1, "MinorVersion": 0},
+        },
+    ]
+
+
 def _apex(insecure: bool) -> dict[str, Any]:
     if insecure:
-        return {"Id": APEX_LEAK, "Name": "Leak", "Body": _LEAK_APEX, "ApiVersion": "62.0", "Status": "Active"}
-    return {"Id": APEX_SAFE, "Name": "Safe", "Body": _SAFE_APEX, "ApiVersion": "62.0", "Status": "Active"}
+        return {
+            "Id": APEX_LEAK,
+            "Name": "Leak",
+            "Body": _src("apex/leak.cls"),
+            "ApiVersion": "40.0",
+            "Status": "Active",
+        }
+    return {"Id": APEX_SAFE, "Name": "Safe", "Body": _src("apex/safe.cls"), "ApiVersion": "62.0", "Status": "Active"}
+
+
+def _trigger() -> dict[str, Any]:
+    return {
+        "Id": "01q000000000001",
+        "Name": "AccountTrigger",
+        "Body": "trigger AccountTrigger on Account (before insert) { }",
+        "TableEnumOrId": "Account",
+        "ApiVersion": "62.0",
+    }
+
+
+def _page(insecure: bool) -> dict[str, Any]:
+    body = _src("visualforce/vulnerable.page") if insecure else _src("visualforce/safe.page")
+    return {"Id": "066000000000001", "Name": "Hello", "Markup": body, "ApiVersion": "62.0"}
+
+
+def _component() -> dict[str, Any]:
+    return {"Id": "099000000000001", "Name": "Box", "Markup": "<apex:component>box</apex:component>"}
+
+
+def _aura(insecure: bool) -> dict[str, Any]:
+    body = _src("aura/vulnerable.cmp") if insecure else _src("aura/safe.cmp")
+    return {
+        "Id": "0Ad000000000001",
+        "DefType": "COMPONENT",
+        "Source": body,
+        "AuraDefinitionBundle": {"DeveloperName": "Example"},
+    }
+
+
+def _lwc(insecure: bool) -> list[dict[str, Any]]:
+    if insecure:
+        return [
+            {
+                "Id": "0Rd000000000001",
+                "FilePath": "lwc/vulnerable/vulnerable.js",
+                "Source": _src("lwc/vulnerable.js"),
+                "LightningComponentBundle": {"DeveloperName": "vulnerable"},
+            },
+            {
+                "Id": "0Rd000000000002",
+                "FilePath": "lwc/vulnerable/vulnerable.html",
+                "Source": _src("lwc/vulnerable.html"),
+                "LightningComponentBundle": {"DeveloperName": "vulnerable"},
+            },
+        ]
+    return [
+        {
+            "Id": "0Rd000000000001",
+            "FilePath": "lwc/example/example.js",
+            "Source": _src("lwc/safe.js"),
+            "LightningComponentBundle": {"DeveloperName": "example"},
+        },
+        {
+            "Id": "0Rd000000000002",
+            "FilePath": "lwc/example/example.html",
+            "Source": _src("lwc/safe.html"),
+            "LightningComponentBundle": {"DeveloperName": "example"},
+        },
+    ]
+
+
+def _traces(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return [
+            {
+                "Id": "7tf000000000001",
+                "TracedEntityId": USER_A,
+                "LogType": "USER_DEBUG",
+                "StartDate": "2026-11-28T08:00:00Z",
+                "ExpirationDate": "2026-11-28T16:00:00Z",
+                "DebugLevelId": "7dl000000000001",
+            }
+        ]
+    return [
+        {
+            "Id": "7tf000000000001",
+            "TracedEntityId": USER_A,
+            "LogType": "USER_DEBUG",
+            "StartDate": "2026-11-01T00:00:00Z",
+            "ExpirationDate": "2026-12-31T00:00:00Z",
+            "DebugLevelId": "7dl000000000001",
+        },
+        {
+            "Id": "7tf000000000002",
+            "TracedEntityId": GUEST_USER,
+            "LogType": "USER_DEBUG",
+            "StartDate": "2026-11-28T09:00:00Z",
+            "ExpirationDate": "2026-11-28T12:00:00Z",
+            "DebugLevelId": "7dl000000000001",
+        },
+    ]
 
 
 def _content(insecure: bool) -> dict[str, Any]:
@@ -627,6 +1183,26 @@ def _content(insecure: bool) -> dict[str, Any]:
         "CreatedDate": "2026-11-01T00:00:00Z",
         "ContentDocumentId": "069000000000001",
     }
+
+
+def _documents(insecure: bool) -> list[dict[str, Any]]:
+    if not insecure:
+        return []
+    return [{"Id": "015000000000001", "Name": "Logo", "Type": "png", "FolderId": "00l000000000001", "IsPublic": True}]
+
+
+def _transaction(insecure: bool) -> dict[str, Any]:
+    return {
+        "Id": "0TP000000000001",
+        "DeveloperName": "BlockExport",
+        "State": "Disabled" if insecure else "Enabled",
+        "Type": "ReportEvent",
+        "Action": "Block",
+    }
+
+
+def _secret(insecure: bool) -> dict[str, Any]:
+    return {"Id": "0TS000000000001", "Type": "Data", "Status": "Archived" if insecure else "Active"}
 
 
 def _assert_every_dataset(payload: dict[str, Any]) -> None:

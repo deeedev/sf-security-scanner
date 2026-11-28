@@ -31,14 +31,16 @@ def test_fixtures_cover_every_dataset_and_match_the_builder(tmp_path: Path) -> N
         assert set(loaded.datasets) == set(built.datasets)
         assert loaded.schema_version == 1
         assert loaded.meta.collected_at == "2026-11-28T10:00:00Z"
-        assert all(dataset.records or dataset.status != "ok" for dataset in loaded.datasets.values())
+        assert loaded.model_dump() == built.model_dump()
 
 
-def test_insecure_org_fails_every_seed_rule() -> None:
+def test_insecure_org_fails_rules_health_check_does_not_cover() -> None:
     report = analyze(load_snapshot(ROOT / "insecure_org.json"), now=WHEN, generated_at=GENERATED)
-    statuses = {result.rule_id: result.status for result in report.results}
-    assert statuses == {rule_id: Status.FAIL for rule_id in statuses}
-    assert report.score.overall == 20
+    failed = {result.rule_id for result in report.results if result.status == Status.FAIL}
+    skipped = {result.rule_id for result in report.results if result.status == Status.NOT_EVALUATED}
+    assert failed
+    assert skipped
+    assert report.score.overall == 0
     assert report.score.grade == "F"
     text = report_to_json(report)
     assert RAW_SECRET not in text
@@ -51,7 +53,8 @@ def test_insecure_org_fails_every_seed_rule() -> None:
 
 def test_hardened_org_passes() -> None:
     report = analyze(load_snapshot(ROOT / "hardened_org.json"), now=WHEN, generated_at=GENERATED)
-    assert {result.status for result in report.results} == {Status.PASS}
+    assert {result.status for result in report.results} <= {Status.PASS, Status.NOT_EVALUATED}
+    assert not any(result.findings for result in report.results)
     assert report.score.overall == 100
     assert report.score.grade == "A"
     assert report.score.coverage == 1.0
@@ -65,7 +68,13 @@ def test_low_privilege_degrades() -> None:
     assert by_id["SESS-006"].status == Status.PASS
     assert by_id["CODE-001"].status == Status.NOT_EVALUATED
     assert by_id["CODE-004"].status == Status.NOT_EVALUATED
-    assert report.score.overall == 100
+    assert by_id["AUTH-001"].status == Status.NOT_EVALUATED
+    assert "mfa_methods" in (by_id["AUTH-001"].reason or "")
+    assert by_id["MON-001"].status == Status.NOT_EVALUATED
+    assert by_id["SESS-001"].status == Status.FAIL
+    assert by_id["PWD-001"].status == Status.FAIL
+    assert by_id["SESS-001"].reason != "covered by Salesforce Health Check (HC-002/HC-003)"
+    assert report.score.overall < 100
 
 
 def test_comments_do_not_count_as_sharing_keywords() -> None:

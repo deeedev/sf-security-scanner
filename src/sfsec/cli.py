@@ -30,6 +30,7 @@ from sfsec.logging import configure_logging
 from sfsec.report.console import render_console
 from sfsec.report.json_report import load_report, report_to_json
 from sfsec.rules import load_rules
+from sfsec.rules.catalogue import render_rules_markdown
 from sfsec.snapshot import load_snapshot, write_private_text, write_snapshot
 from sfsec.version import __version__
 
@@ -196,7 +197,7 @@ def rules_group() -> None:
 @click.option("--format", "fmt", type=click.Choice(["table", "json", "md"]), default="table")
 @click.option("--category", default=None)
 def rules_list(fmt: str, category: str | None) -> None:
-    """List rules. md is a table suitable for docs/RULES.md later."""
+    """List rules. md is the catalogue committed as docs/RULES.md."""
     load_rules()
     rules = all_rules()
     if category:
@@ -208,11 +209,7 @@ def rules_list(fmt: str, category: str | None) -> None:
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
     if fmt == "md":
-        click.echo("| id | severity | category | title | requires |")
-        click.echo("| --- | --- | --- | --- | --- |")
-        for rule in rules:
-            requires = ", ".join(rule.requires)
-            click.echo(f"| {rule.id} | {rule.severity.value} | {rule.category} | {rule.title} | {requires} |")
+        click.echo(render_rules_markdown(rules), nl=False)
         return
     for rule in rules:
         click.echo(f"{rule.id:10} {rule.severity.value:10} {rule.category:20} {rule.title}")

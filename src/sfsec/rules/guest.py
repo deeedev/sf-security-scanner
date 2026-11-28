@@ -1,14 +1,77 @@
-"""Guest user object-permission seed rule."""
+"""Experience Cloud and Sites guest access."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
+from sfsec.analyzers.apex import guest_apex_issue
+from sfsec.analyzers.source_cleaner import clean_source
 from sfsec.coerce import as_true
-from sfsec.engine.models import AffectedItem, Severity, Status
+from sfsec.engine.models import AffectedItem, Severity
 from sfsec.engine.rule import RuleContext, RuleOutcome, build_finding, registered, rule
+from sfsec.rules.support import done, failed, granted_names, one, permset_label, sensitive_names, skip
 
 _REFERENCE = ("https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5",)
+_PII = re.compile(r"(?i)(email|phone|mobilephone|birthdate|ssn|socialsecurity|passport|taxid|nationalid)(__c)?$")
+_LOOKUP = re.compile(r"(?i)viewall.*(lookup|foreignkey|recordname)")
+_DANGEROUS = {
+    "PermissionsViewAllUsers",
+    "PermissionsViewAllData",
+    "PermissionsModifyAllData",
+}
+_OPTION_FIELDS = (
+    "OptionsSelfRegistrationEnabled",
+    "OptionsGuestFileAccessEnabled",
+    "OptionsGuestChatterEnabled",
+    "OptionsApiAccessEnabled",
+)
+
+
+@rule(
+    id="GUEST-001",
+    title="Active sites and networks with guest access",
+    category="Guest Access",
+    severity=Severity.INFO,
+    requires=("sites", "networks"),
+    description=(
+        "Inventory of active sites and live networks. The finding is informational and gives context for the other "
+        "guest rules."
+    ),
+    risk=(
+        "An active site is a public entry point. The rest of the guest findings describe what that entry point can "
+        "reach."
+    ),
+    remediation=(
+        "Open Setup > Digital Experiences > All Sites. Deactivate sites that are not in use, "
+        "and review the guest user profile for every site that stays active."
+    ),
+    references=_REFERENCE,
+    tags=("guest",),
+)
+def check_guest_inventory(ctx: RuleContext) -> RuleOutcome:
+    """Emitted whenever any site is Active or any network is Live or Active."""
+    affected = []
+    for site in ctx.records("sites"):
+        if str(site.get("Status") or "").lower() != "active":
+            continue
+        item_id = str(site.get("Id") or site.get("Name") or "site")
+        affected.append(AffectedItem(type="Site", id=item_id, name=str(site.get("Name") or item_id), detail="active"))
+    for network in ctx.records("networks"):
+        if str(network.get("Status") or "").lower() not in {"live", "active"}:
+            continue
+        item_id = str(network.get("Id") or network.get("Name") or "network")
+        affected.append(
+            AffectedItem(type="Network", id=item_id, name=str(network.get("Name") or item_id), detail="active")
+        )
+    if not affected:
+        return done()
+    return one(
+        "GUEST-001",
+        summary=f"{len(affected)} active site(s) or network(s) expose guest access",
+        affected=affected,
+        evidence={"total": len(affected)},
+    )
 
 
 @rule(
@@ -39,33 +102,26 @@ def check_guest_objects(ctx: RuleContext) -> RuleOutcome:
     """Highest severity wins when one object permission trips more than one condition."""
     guests = {permset["Id"]: permset for permset in ctx.guest_permission_sets() if permset.get("Id")}
     if not guests:
-        return RuleOutcome(Status.PASS)
-    sensitive = {name.lower() for name in ctx.config.thresholds.sensitive_objects}
+        return done()
+    sensitive = sensitive_names(ctx)
     findings = []
     for perm in ctx.records("object_permissions"):
         parent = perm.get("ParentId")
         if parent not in guests:
             continue
         sobject = str(perm.get("SobjectType") or "")
-        severity = _severity(perm, sobject, sensitive)
+        severity = _object_severity(perm, sobject, sensitive)
         if severity is None:
             continue
         permset = guests[parent]
-        label = permset.get("Label") or permset.get("Name") or parent
+        label = permset_label(permset)
         item_id = str(perm.get("Id") or f"{parent}:{sobject}")
         findings.append(
             build_finding(
                 registered("GUEST-002"),
                 summary=f"Guest permission set {label} can access {sobject}",
                 severity=severity,
-                affected=[
-                    AffectedItem(
-                        type="ObjectPermissions",
-                        id=item_id,
-                        name=sobject,
-                        detail=str(label),
-                    )
-                ],
+                affected=[AffectedItem(type="ObjectPermissions", id=item_id, name=sobject, detail=str(label))],
                 evidence={
                     "total": 1,
                     "parent_id": parent,
@@ -79,20 +135,299 @@ def check_guest_objects(ctx: RuleContext) -> RuleOutcome:
                 },
             )
         )
-    if not findings:
-        return RuleOutcome(Status.PASS)
-    return RuleOutcome(Status.FAIL, findings=findings)
+    return failed(findings)
 
 
-def _severity(perm: dict[str, Any], sobject: str, sensitive: set[str]) -> Severity | None:
+@rule(
+    id="GUEST-003",
+    title="Guest profile has API Enabled",
+    category="Guest Access",
+    severity=Severity.HIGH,
+    requires=("permission_sets", "users", "permission_set_assignments"),
+    description="A guest permission set with PermissionsApiEnabled.",
+    risk="API access lets an unauthenticated caller query the objects the guest profile can read, outside the site UI.",
+    remediation=(
+        "Open Setup > Digital Experiences > All Sites > Workspaces > Administration > Members and open the guest "
+        "profile. "
+        "Clear API Enabled under Administrative Permissions."
+    ),
+    references=_REFERENCE,
+    tags=("guest",),
+)
+def check_guest_api(ctx: RuleContext) -> RuleOutcome:
+    return _guest_permission(ctx, "GUEST-003", "PermissionsApiEnabled", "API Enabled")
+
+
+@rule(
+    id="GUEST-004",
+    title="Guest profile holds view-all or lookup-name permissions",
+    category="Guest Access",
+    severity=Severity.CRITICAL,
+    requires=("permission_sets", "users", "permission_set_assignments"),
+    description=(
+        "Guest permission sets with View All Users, View All Data, Modify All Data, "
+        "or a permission whose name matches View All Lookup Record Names. Only fields present on the record "
+        "are considered."
+    ),
+    risk=(
+        "Those permissions let a guest read users or every record, or resolve names the sharing model would have "
+        "hidden."
+    ),
+    remediation=(
+        "Open the guest user profile from Setup > Digital Experiences > All Sites and clear View All Users, "
+        "View All Data, Modify All Data, and View All Lookup Record Names."
+    ),
+    references=_REFERENCE,
+    tags=("guest",),
+)
+def check_guest_powerful(ctx: RuleContext) -> RuleOutcome:
+    """A permission is reported only when the field exists on the permission set and is true."""
+    findings = []
+    for permset in ctx.guest_permission_sets():
+        if not isinstance(permset.get("Id"), str):
+            continue
+        matched = [key for key in granted_names(permset) if key in _DANGEROUS or _LOOKUP.search(key)]
+        if not matched:
+            continue
+        label = permset_label(permset)
+        findings.append(
+            build_finding(
+                registered("GUEST-004"),
+                summary=f"Guest permission set {label} grants {', '.join(sorted(matched))}",
+                affected=[
+                    AffectedItem(type="PermissionSet", id=permset["Id"], name=label, detail=", ".join(sorted(matched)))
+                ],
+                evidence={"total": 1, "permissions": sorted(matched)},
+            )
+        )
+    return failed(findings)
+
+
+@rule(
+    id="GUEST-005",
+    title="Guest profile can run insecure Apex",
+    category="Guest Access",
+    severity=Severity.CRITICAL,
+    requires=("setup_entity_access", "apex_classes", "permission_sets", "users", "permission_set_assignments"),
+    description=(
+        "Apex classes granted to a guest profile. without sharing is critical. "
+        "An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high."
+    ),
+    risk=(
+        "Guest-callable Apex runs for anyone who can open the site. without sharing ignores record security "
+        "inside that class."
+    ),
+    remediation=(
+        "Open the guest profile's Enabled Apex Class Access and remove classes that are without sharing or that expose "
+        "Aura and Remote Action methods. "
+        "Declare the class with sharing in Setup > Custom Code > Apex Classes."
+    ),
+    references=_REFERENCE,
+    tags=("guest", "apex"),
+)
+def check_guest_apex(ctx: RuleContext) -> RuleOutcome:
+    """The class body is cleaned before the sharing keyword is read, so comments and strings do not count."""
+    guests = {permset["Id"] for permset in ctx.guest_permission_sets() if permset.get("Id")}
+    classes = {
+        record["Id"]: record
+        for record in ctx.records("apex_classes")
+        if isinstance(record.get("Id"), str) and isinstance(record.get("Body"), str)
+    }
+    findings = []
+    for row in ctx.records("setup_entity_access"):
+        if row.get("SetupEntityType") not in {None, "ApexClass"} or row.get("ParentId") not in guests:
+            continue
+        apex = classes.get(row.get("SetupEntityId"))
+        if apex is None:
+            continue
+        issue = guest_apex_issue(clean_source(str(apex.get("Body") or "")))
+        if issue is None:
+            continue
+        name = str(apex.get("Name") or apex["Id"])
+        item_id = str(row.get("Id") or f"{row.get('ParentId')}:{apex['Id']}")
+        findings.append(
+            build_finding(
+                registered("GUEST-005"),
+                summary=f"Guest profile can run {name} ({issue})",
+                severity=Severity.CRITICAL if issue == "critical" else Severity.HIGH,
+                affected=[AffectedItem(type="ApexClass", id=item_id, name=name, detail=issue)],
+                evidence={"total": 1, "class_id": apex["Id"], "issue": issue},
+            )
+        )
+    return failed(findings)
+
+
+@rule(
+    id="GUEST-006",
+    title="Guest profile can read fields on sensitive objects",
+    category="Guest Access",
+    severity=Severity.MEDIUM,
+    requires=("field_permissions_guest", "permission_sets", "users", "permission_set_assignments"),
+    description=(
+        "Count of guest-readable fields on sensitive objects, including PII-looking names "
+        "(Email, Phone, MobilePhone, Birthdate, and SSN-like custom fields)."
+    ),
+    risk=(
+        "Readable fields on Account or Contact are returned to anyone who can open the site, including fields that "
+        "identify a person."
+    ),
+    remediation=(
+        "Open the guest user profile from Setup > Digital Experiences > All Sites and clear field permissions "
+        "on sensitive objects, especially email, phone, and government-identifier fields."
+    ),
+    references=_REFERENCE,
+    tags=("guest", "fls"),
+)
+def check_guest_fields(ctx: RuleContext) -> RuleOutcome:
+    """One finding per guest permission set and sensitive object that has any readable field."""
+    guests = {permset["Id"]: permset for permset in ctx.guest_permission_sets() if permset.get("Id")}
+    sensitive = sensitive_names(ctx)
+    grouped: dict[tuple[str, str], list[str]] = {}
+    for row in ctx.records("field_permissions_guest"):
+        parent = row.get("ParentId")
+        sobject = str(row.get("SobjectType") or "")
+        if parent not in guests or sobject.lower() not in sensitive or not as_true(row.get("PermissionsRead")):
+            continue
+        field = str(row.get("Field") or "")
+        grouped.setdefault((str(parent), sobject), []).append(field)
+    findings = []
+    for (parent, sobject), fields in sorted(grouped.items()):
+        pii = [field for field in fields if _PII.search(field.split(".")[-1])]
+        label = permset_label(guests[parent])
+        findings.append(
+            build_finding(
+                registered("GUEST-006"),
+                summary=f"Guest permission set {label} can read {len(fields)} field(s) on {sobject}",
+                affected=[
+                    AffectedItem(
+                        type="FieldPermissions",
+                        id=f"{parent}:{sobject}",
+                        name=sobject,
+                        detail=f"{len(fields)} readable",
+                    )
+                ],
+                evidence={"total": len(fields), "fields": sorted(fields), "pii_fields": sorted(pii)},
+            )
+        )
+    return failed(findings)
+
+
+@rule(
+    id="GUEST-007",
+    title="Network guest settings are permissive",
+    category="Guest Access",
+    severity=Severity.MEDIUM,
+    requires=("networks",),
+    description=(
+        "On active networks, self-registration is informational, guest file access or guest Chatter is medium, "
+        "and guest API access is high. Only fields present on the record are evaluated."
+    ),
+    risk=(
+        "Self-registration creates users. Guest file, Chatter, and API access widen what an unauthenticated "
+        "session can do."
+    ),
+    remediation=(
+        "Open Setup > Digital Experiences > All Sites > Workspaces > Administration > Preferences. "
+        "Turn off guest file access, guest Chatter, and guest API access unless the site has reviewed each one."
+    ),
+    references=_REFERENCE,
+    tags=("guest",),
+)
+def check_network_options(ctx: RuleContext) -> RuleOutcome:
+    """A network with none of the known option fields does not invent a value."""
+    active = [
+        network
+        for network in ctx.records("networks")
+        if str(network.get("Status") or "").lower() in {"live", "active", "underconstruction"}
+    ]
+    if not active:
+        return done()
+    if not any(any(field in network for field in _OPTION_FIELDS) for network in active):
+        return skip("network option fields were not collected")
+    findings = []
+    for network in active:
+        name = str(network.get("Name") or network.get("Id") or "network")
+        item_id = str(network.get("Id") or name)
+        if "OptionsSelfRegistrationEnabled" in network and as_true(network.get("OptionsSelfRegistrationEnabled")):
+            findings.append(_network_finding(item_id, name, "self-registration enabled", Severity.INFO))
+        file_or_chatter = []
+        if "OptionsGuestFileAccessEnabled" in network and as_true(network.get("OptionsGuestFileAccessEnabled")):
+            file_or_chatter.append("guest file access")
+        if "OptionsGuestChatterEnabled" in network and as_true(network.get("OptionsGuestChatterEnabled")):
+            file_or_chatter.append("guest Chatter")
+        if file_or_chatter:
+            findings.append(_network_finding(item_id, name, ", ".join(file_or_chatter), Severity.MEDIUM))
+        if "OptionsApiAccessEnabled" in network and as_true(network.get("OptionsApiAccessEnabled")):
+            findings.append(_network_finding(item_id, name, "guest API access", Severity.HIGH))
+    return failed(findings)
+
+
+@rule(
+    id="GUEST-008",
+    title="Flows are runnable by a guest profile",
+    category="Guest Access",
+    severity=Severity.MEDIUM,
+    requires=("setup_entity_access", "permission_sets", "users", "permission_set_assignments"),
+    description="SetupEntityAccess rows of type FlowDefinition whose parent is a guest permission set.",
+    risk="A flow the guest profile can run may update records or call Apex without another check.",
+    remediation=(
+        "Open the guest profile from Setup > Digital Experiences > All Sites and remove flows from Enabled "
+        "Flow Access. Review each flow in Setup > Process Automation > Flows before granting it again."
+    ),
+    references=_REFERENCE,
+    tags=("guest", "flows"),
+)
+def check_guest_flows(ctx: RuleContext) -> RuleOutcome:
+    guests = {permset["Id"]: permset for permset in ctx.guest_permission_sets() if permset.get("Id")}
+    findings = []
+    for row in ctx.records("setup_entity_access"):
+        if row.get("SetupEntityType") != "FlowDefinition" or row.get("ParentId") not in guests:
+            continue
+        flow_id = str(row.get("SetupEntityId") or row.get("Id") or "flow")
+        label = permset_label(guests[row.get("ParentId")])
+        findings.append(
+            build_finding(
+                registered("GUEST-008"),
+                summary=f"Guest permission set {label} can run a flow",
+                affected=[AffectedItem(type="FlowDefinition", id=flow_id, name=flow_id, detail=label)],
+                evidence={"total": 1, "parent_id": row.get("ParentId")},
+            )
+        )
+    return failed(findings)
+
+
+def _object_severity(perm: dict[str, Any], sobject: str, sensitive: set[str]) -> Severity | None:
     if as_true(perm.get("PermissionsViewAllRecords")) or as_true(perm.get("PermissionsModifyAllRecords")):
         return Severity.CRITICAL
-    if (
-        as_true(perm.get("PermissionsCreate"))
-        or as_true(perm.get("PermissionsEdit"))
-        or as_true(perm.get("PermissionsDelete"))
-    ):
+    if any(as_true(perm.get(key)) for key in ("PermissionsCreate", "PermissionsEdit", "PermissionsDelete")):
         return Severity.CRITICAL
     if as_true(perm.get("PermissionsRead")) and sobject.lower() in sensitive:
         return Severity.HIGH
     return None
+
+
+def _guest_permission(ctx: RuleContext, rule_id: str, permission: str, label: str) -> RuleOutcome:
+    findings = []
+    for permset in ctx.guest_permission_sets():
+        if permission not in permset or not as_true(permset.get(permission)) or not isinstance(permset.get("Id"), str):
+            continue
+        name = permset_label(permset)
+        findings.append(
+            build_finding(
+                registered(rule_id),
+                summary=f"Guest permission set {name} has {label}",
+                affected=[AffectedItem(type="PermissionSet", id=permset["Id"], name=name, detail=permission)],
+                evidence={"total": 1},
+            )
+        )
+    return failed(findings)
+
+
+def _network_finding(item_id: str, name: str, detail: str, severity: Severity) -> Any:
+    return build_finding(
+        registered("GUEST-007"),
+        summary=f"Network {name}: {detail}",
+        severity=severity,
+        affected=[AffectedItem(type="Network", id=f"{item_id}:{detail}", name=name, detail=detail)],
+        evidence={"total": 1, "detail": detail},
+    )

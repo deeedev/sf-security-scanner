@@ -6,8 +6,8 @@
       "reason": null,
       "records": [
         {
-          "ApiVersion": "62.0",
-          "Body": "public without sharing class Leak {\n    @AuraEnabled\n    public static String go() {\n        String password = 'hunter2secret';\n        String access = 'AKIAEXAMPLEKEY000000';\n        return access;\n    }\n}\n",
+          "ApiVersion": "40.0",
+          "Body": "public without sharing class Leak {\n    @AuraEnabled\n    public static String go(String name) {\n        String password = 'hunter2secret';\n        String access = 'AKIAEXAMPLEKEY000000';\n        String q = 'SELECT Id FROM Account WHERE Name = \\'' + name + '\\'';\n        List<Account> rows = Database.query(q);\n        Account blank = [SELECT Id FROM Account WHERE Name = :name];\n        insert blank;\n        System.debug(password);\n        Blob digest = Crypto.generateDigest('MD5', Blob.valueOf(name));\n        HttpRequest req = new HttpRequest();\n        req.setEndpoint('http://plain.example.test/hook');\n        Id hardcoded = '001000000000001';\n        String next = ApexPages.currentPage().getParameters().get('url');\n        PageReference target = new PageReference(next);\n        return target.getUrl();\n    }\n}\n",
           "Id": "01pLEAK00000001",
           "Name": "Leak",
           "Status": "Active"
@@ -43,9 +43,9 @@
           "AuraDefinitionBundle": {
             "DeveloperName": "Example"
           },
-          "DefType": "CONTROLLER",
+          "DefType": "COMPONENT",
           "Id": "0Ad000000000001",
-          "Source": "({ doInit: function(cmp) {} })"
+          "Source": "<aura:component>\n    <aura:unescapedHtml value=\"{!v.html}\" />\n</aura:component>\n"
         }
       ],
       "source": "tooling",
@@ -58,11 +58,11 @@
       "reason": null,
       "records": [
         {
-          "DeveloperName": "ExampleAuth",
-          "ExecutionUserId": "005USER00000001",
+          "DeveloperName": "FacebookLogin",
+          "ExecutionUserId": null,
           "Id": "0SO000000000001",
-          "ProviderType": "OpenIdConnect",
-          "RegistrationHandlerId": null
+          "ProviderType": "Facebook",
+          "RegistrationHandlerId": "01pHANDLER00001"
         }
       ],
       "source": "rest",
@@ -78,8 +78,8 @@
           "DeveloperName": "SsoSoon",
           "ExpirationDate": "2026-12-10T00:00:00Z",
           "Id": "0P1SOON00000001",
-          "IsPrivateKeyExportable": false,
-          "KeySize": 2048,
+          "IsPrivateKeyExportable": true,
+          "KeySize": 1024,
           "MasterLabel": "SSO Soon"
         }
       ],
@@ -94,7 +94,7 @@
       "records": [
         {
           "Id": "0H4000000000001",
-          "Name": "Example App",
+          "Name": "Loose App",
           "OptionsAllowAdminApprovedUsersOnly": false,
           "StartUrl": "https://app.example.test"
         }
@@ -109,19 +109,18 @@
       "reason": null,
       "records": [
         {
-          "fullName": "Example_App",
+          "fullName": "Loose_App",
           "oauthConfig": {
             "callbackUrl": "https://app.example.test/callback",
             "isAdminApproved": false,
             "isPkceRequired": false,
-            "isSecretRequiredForRefreshToken": true,
+            "isSecretRequiredForRefreshToken": false,
             "scopes": [
-              "Api",
-              "RefreshToken"
+              "Full"
             ]
           },
           "oauthPolicy": {
-            "ipRelaxation": "ENFORCE",
+            "ipRelaxation": "BYPASS",
             "refreshTokenPolicy": "infinite"
           }
         }
@@ -156,8 +155,8 @@
       "reason": null,
       "records": [
         {
-          "fullName": "https://app.example.test",
-          "urlPattern": "https://app.example.test"
+          "fullName": "*",
+          "urlPattern": "*"
         }
       ],
       "source": "metadata",
@@ -171,11 +170,12 @@
       "records": [
         {
           "Context": "All",
-          "DeveloperName": "App",
-          "EndpointUrl": "https://app.example.test",
+          "DeveloperName": "Wildcard",
+          "EndpointUrl": "https://*.com",
           "Id": "0cs000000000001",
           "IsActive": true,
-          "IsApplicableToConnectSrc": true
+          "IsApplicableToConnectSrc": true,
+          "IsApplicableToScriptSrc": true
         }
       ],
       "source": "tooling",
@@ -189,7 +189,7 @@
       "records": [
         {
           "Id": "0TS000000000001",
-          "Status": "Active",
+          "Status": "Archived",
           "Type": "Data"
         }
       ],
@@ -203,7 +203,7 @@
       "reason": null,
       "records": [
         {
-          "count": 4
+          "count": 0
         }
       ],
       "source": "rest",
@@ -216,9 +216,16 @@
       "reason": null,
       "records": [
         {
-          "Field": "Account.Name",
+          "Field": "Account.PersonEmail",
           "ParentId": "0PSGUEST0000001",
-          "PermissionsEdit": true,
+          "PermissionsEdit": false,
+          "PermissionsRead": true,
+          "SobjectType": "Account"
+        },
+        {
+          "Field": "Account.SSN__c",
+          "ParentId": "0PSGUEST0000001",
+          "PermissionsEdit": false,
           "PermissionsRead": true,
           "SobjectType": "Account"
         }
@@ -248,13 +255,49 @@
       "reason": null,
       "records": [
         {
-          "DurableId": "risk-session",
-          "OrgValue": "24",
+          "DurableId": "risk-high",
+          "OrgValue": "24 hours",
           "RiskType": "HIGH_RISK",
-          "Setting": "SessionTimeout",
-          "SettingGroup": "SessionSettings",
-          "StandardValue": "2",
+          "Setting": "Session timeout",
+          "SettingGroup": "Session Settings",
+          "StandardValue": "2 hours",
           "risk": "HIGH_RISK"
+        },
+        {
+          "DurableId": "risk-med",
+          "OrgValue": "5",
+          "RiskType": "MEDIUM_RISK",
+          "Setting": "Minimum password length",
+          "SettingGroup": "Password Policies",
+          "StandardValue": "8",
+          "risk": "MEDIUM_RISK"
+        },
+        {
+          "DurableId": "risk-low",
+          "OrgValue": "Disabled",
+          "RiskType": "LOW_RISK",
+          "Setting": "Lock sessions to IP",
+          "SettingGroup": "Session Settings",
+          "StandardValue": "Enabled",
+          "risk": "LOW_RISK"
+        },
+        {
+          "DurableId": "risk-info",
+          "OrgValue": "On",
+          "RiskType": "INFORMATIONAL",
+          "Setting": "Cache",
+          "SettingGroup": "Session Settings",
+          "StandardValue": "Off",
+          "risk": "INFORMATIONAL"
+        },
+        {
+          "DurableId": "risk-ok",
+          "OrgValue": "On",
+          "RiskType": "MEETS_STANDARD",
+          "Setting": "CSRF",
+          "SettingGroup": "Session Settings",
+          "StandardValue": "On",
+          "risk": "MEETS_STANDARD"
         }
       ],
       "source": "tooling",
@@ -270,12 +313,24 @@
           "Id": "0A3000000000001",
           "SubscriberPackage": {
             "Name": "Example Package",
-            "NamespacePrefix": "ex"
+            "NamespacePrefix": "ext"
           },
           "SubscriberPackageVersion": {
-            "MajorVersion": "1",
-            "MinorVersion": "2",
+            "MajorVersion": 1,
+            "MinorVersion": 2,
             "Name": "1.2"
+          }
+        },
+        {
+          "Id": "0A3000000000002",
+          "SubscriberPackage": {
+            "Name": "Local Package",
+            "NamespacePrefix": null
+          },
+          "SubscriberPackageVersion": {
+            "MajorVersion": 1,
+            "MinorVersion": 0,
+            "Name": "1.0"
           }
         }
       ],
@@ -290,10 +345,141 @@
       "records": [
         {
           "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
           "LoginTime": "2026-11-27T09:00:00Z",
           "LoginType": "Application",
           "SourceIp": "203.0.113.10",
           "Status": "Success",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_RSA_WITH_RC4_128_SHA",
+          "LoginTime": "2026-11-27T09:00:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Success",
+          "TlsProtocol": "TLSv1.0",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:00:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Success",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000006"
+        },
+        {
+          "Application": "Partner",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:00:00Z",
+          "LoginType": "SOAP Partner",
+          "SourceIp": "203.0.113.10",
+          "Status": "Success",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:00:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:01:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:02:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:03:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:04:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:05:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:06:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:07:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:08:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        },
+        {
+          "Application": "Browser",
+          "CipherSuite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "LoginTime": "2026-11-27T09:09:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Invalid Password",
           "TlsProtocol": "TLS 1.2",
           "UserId": "005USER00000001"
         }
@@ -308,12 +494,20 @@
       "reason": null,
       "records": [
         {
-          "FilePath": "lwc/example/example.js",
+          "FilePath": "lwc/vulnerable/vulnerable.js",
           "Id": "0Rd000000000001",
           "LightningComponentBundle": {
-            "DeveloperName": "example"
+            "DeveloperName": "vulnerable"
           },
-          "Source": "export default class Example {}"
+          "Source": "import { LightningElement } from 'lwc';\n\nexport default class Vulnerable extends LightningElement {\n    renderUnsafe(value) {\n        this.template.querySelector('div').innerHTML = value;\n        document.write(value);\n        eval(value);\n        const built = new Function(value);\n        return built;\n    }\n}\n"
+        },
+        {
+          "FilePath": "lwc/vulnerable/vulnerable.html",
+          "Id": "0Rd000000000002",
+          "LightningComponentBundle": {
+            "DeveloperName": "vulnerable"
+          },
+          "Source": "<template lwc:dom=\"manual\">\n    <div></div>\n</template>\n"
         }
       ],
       "source": "tooling",
@@ -329,6 +523,11 @@
           "HasSalesforceAuthenticator": false,
           "HasTotp": true,
           "UserId": "005USER00000001"
+        },
+        {
+          "HasSalesforceAuthenticator": false,
+          "HasTotp": true,
+          "UserId": "005USER00000002"
         }
       ],
       "source": "rest",
@@ -341,11 +540,11 @@
       "reason": null,
       "records": [
         {
-          "DeveloperName": "Billing",
-          "Endpoint": "https://billing.example.test",
+          "DeveloperName": "Legacy",
+          "Endpoint": "http://legacy.example.test",
           "Id": "0XA000000000001",
           "NamespacePrefix": null,
-          "PrincipalType": "NamedUser"
+          "PrincipalType": "PerUser"
         }
       ],
       "source": "rest",
@@ -360,7 +559,10 @@
         {
           "Id": "0DB000000000001",
           "Name": "Customer",
+          "OptionsApiAccessEnabled": true,
+          "OptionsGuestChatterEnabled": true,
           "OptionsGuestFileAccessEnabled": true,
+          "OptionsSelfRegistrationEnabled": true,
           "Status": "Live",
           "UrlPathPrefix": "customer"
         }
@@ -375,10 +577,10 @@
       "reason": null,
       "records": [
         {
-          "AppName": "Example App",
+          "AppName": "Loose App",
           "CreatedDate": "2026-01-01T00:00:00Z",
           "Id": "0Oa000000000001",
-          "LastUsedDate": "2026-11-01T00:00:00Z",
+          "LastUsedDate": "2025-01-01T00:00:00Z",
           "UseCount": 4,
           "UserId": "005USER00000001"
         }
@@ -402,6 +604,17 @@
           "PermissionsRead": true,
           "PermissionsViewAllRecords": false,
           "SobjectType": "Account"
+        },
+        {
+          "Id": "110VIEW00000001",
+          "ParentId": "0PSSTD000000001",
+          "PermissionsCreate": false,
+          "PermissionsDelete": false,
+          "PermissionsEdit": false,
+          "PermissionsModifyAllRecords": false,
+          "PermissionsRead": true,
+          "PermissionsViewAllRecords": true,
+          "SobjectType": "Contact"
         }
       ],
       "source": "rest",
@@ -421,7 +634,7 @@
           "DefaultOpportunityAccess": "None",
           "Id": "00DFAKEORG001",
           "InstanceName": "NA1",
-          "IsSandbox": false,
+          "IsSandbox": true,
           "Name": "Example Org",
           "NamespacePrefix": null,
           "OrganizationType": "Developer Edition",
@@ -439,9 +652,17 @@
       "records": [
         {
           "AssigneeId": "005USER00000001",
+          "ExpirationDate": null,
           "Id": "0Pa000000000001",
           "PermissionSetGroupId": null,
-          "PermissionSetId": "0PSMAD000000001"
+          "PermissionSetId": "0PSADMIN0000001"
+        },
+        {
+          "AssigneeId": "005USER00000001",
+          "ExpirationDate": null,
+          "Id": "0Pa000000000002",
+          "PermissionSetGroupId": null,
+          "PermissionSetId": "0PSPOWER0000001"
         }
       ],
       "source": "rest",
@@ -454,59 +675,61 @@
       "reason": null,
       "records": [
         {
-          "Id": "0PSMAD000000001",
+          "Id": "0PSADMIN0000001",
           "IsOwnedByProfile": true,
-          "Label": "Admin",
-          "Name": "Admin",
+          "Label": "System Administrator",
+          "Name": "System_Administrator",
+          "NamespacePrefix": null,
+          "PermissionSetGroupId": null,
+          "PermissionsApiEnabled": true,
+          "PermissionsApiUserOnly": false,
+          "PermissionsAssignPermissionSets": false,
+          "PermissionsAuthorApex": false,
+          "PermissionsBypassMFAForUiLogins": false,
+          "PermissionsCustomizeApplication": false,
+          "PermissionsExportReport": true,
+          "PermissionsManageProfilesPermissionsets": false,
+          "PermissionsManageUsers": true,
           "PermissionsModifyAllData": true,
+          "PermissionsPasswordNeverExpires": false,
+          "PermissionsViewAllData": true,
+          "PermissionsViewAllForeignKeyNames": false,
+          "PermissionsViewAllUsers": false,
           "PermissionsViewSetup": true,
           "Profile": {
-            "Name": "Admin",
+            "Name": "System Administrator",
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
           "Type": "Regular"
         },
         {
-          "Id": "0PSMAD000000002",
+          "Id": "0PSSTD000000001",
           "IsOwnedByProfile": true,
-          "Label": "Admin",
-          "Name": "Admin",
-          "PermissionsModifyAllData": true,
+          "Label": "Standard User",
+          "Name": "Standard_User",
+          "NamespacePrefix": null,
+          "PermissionSetGroupId": null,
+          "PermissionsApiEnabled": false,
+          "PermissionsApiUserOnly": false,
+          "PermissionsAssignPermissionSets": false,
+          "PermissionsAuthorApex": false,
+          "PermissionsBypassMFAForUiLogins": false,
+          "PermissionsCustomizeApplication": false,
+          "PermissionsExportReport": true,
+          "PermissionsManageProfilesPermissionsets": false,
+          "PermissionsManageUsers": true,
+          "PermissionsModifyAllData": false,
+          "PermissionsPasswordNeverExpires": true,
+          "PermissionsViewAllData": false,
+          "PermissionsViewAllForeignKeyNames": false,
+          "PermissionsViewAllUsers": false,
           "PermissionsViewSetup": true,
           "Profile": {
-            "Name": "Admin",
+            "Name": "Standard User",
             "UserType": "Standard"
           },
-          "ProfileId": "00eADMIN0000001",
-          "Type": "Regular"
-        },
-        {
-          "Id": "0PSMAD000000003",
-          "IsOwnedByProfile": true,
-          "Label": "Admin",
-          "Name": "Admin",
-          "PermissionsModifyAllData": true,
-          "PermissionsViewSetup": true,
-          "Profile": {
-            "Name": "Admin",
-            "UserType": "Standard"
-          },
-          "ProfileId": "00eADMIN0000001",
-          "Type": "Regular"
-        },
-        {
-          "Id": "0PSMAD000000004",
-          "IsOwnedByProfile": true,
-          "Label": "Admin",
-          "Name": "Admin",
-          "PermissionsModifyAllData": true,
-          "PermissionsViewSetup": true,
-          "Profile": {
-            "Name": "Admin",
-            "UserType": "Standard"
-          },
-          "ProfileId": "00eADMIN0000001",
+          "ProfileId": "00eSTD000000001",
           "Type": "Regular"
         },
         {
@@ -514,13 +737,83 @@
           "IsOwnedByProfile": true,
           "Label": "Guest User",
           "Name": "Guest_User",
+          "NamespacePrefix": null,
+          "PermissionSetGroupId": null,
+          "PermissionsApiEnabled": true,
+          "PermissionsApiUserOnly": false,
+          "PermissionsAssignPermissionSets": false,
+          "PermissionsAuthorApex": false,
+          "PermissionsBypassMFAForUiLogins": false,
+          "PermissionsCustomizeApplication": false,
+          "PermissionsExportReport": false,
+          "PermissionsManageProfilesPermissionsets": false,
+          "PermissionsManageUsers": false,
           "PermissionsModifyAllData": false,
+          "PermissionsPasswordNeverExpires": false,
+          "PermissionsViewAllData": false,
+          "PermissionsViewAllForeignKeyNames": true,
+          "PermissionsViewAllUsers": true,
           "PermissionsViewSetup": false,
           "Profile": {
             "Name": "Guest User",
             "UserType": "Guest"
           },
           "ProfileId": "00eGUEST0000001",
+          "Type": "Regular"
+        },
+        {
+          "Id": "0PSCLONE0000001",
+          "IsOwnedByProfile": true,
+          "Label": "Cloned Admin",
+          "Name": "Cloned_Admin",
+          "NamespacePrefix": null,
+          "PermissionSetGroupId": null,
+          "PermissionsApiEnabled": false,
+          "PermissionsApiUserOnly": false,
+          "PermissionsAssignPermissionSets": false,
+          "PermissionsAuthorApex": false,
+          "PermissionsBypassMFAForUiLogins": false,
+          "PermissionsCustomizeApplication": false,
+          "PermissionsExportReport": true,
+          "PermissionsManageProfilesPermissionsets": false,
+          "PermissionsManageUsers": false,
+          "PermissionsModifyAllData": true,
+          "PermissionsPasswordNeverExpires": false,
+          "PermissionsViewAllData": true,
+          "PermissionsViewAllForeignKeyNames": false,
+          "PermissionsViewAllUsers": false,
+          "PermissionsViewSetup": true,
+          "Profile": {
+            "Name": "Cloned Admin",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eCLONE0000001",
+          "Type": "Regular"
+        },
+        {
+          "Id": "0PSPOWER0000001",
+          "IsOwnedByProfile": false,
+          "Label": "Superuser",
+          "Name": "Superuser",
+          "NamespacePrefix": null,
+          "PermissionSetGroupId": null,
+          "PermissionsApiEnabled": false,
+          "PermissionsApiUserOnly": false,
+          "PermissionsAssignPermissionSets": false,
+          "PermissionsAuthorApex": true,
+          "PermissionsBypassMFAForUiLogins": true,
+          "PermissionsCustomizeApplication": false,
+          "PermissionsExportReport": false,
+          "PermissionsManageProfilesPermissionsets": false,
+          "PermissionsManageUsers": false,
+          "PermissionsModifyAllData": true,
+          "PermissionsPasswordNeverExpires": false,
+          "PermissionsViewAllData": false,
+          "PermissionsViewAllForeignKeyNames": false,
+          "PermissionsViewAllUsers": false,
+          "PermissionsViewSetup": false,
+          "Profile": null,
+          "ProfileId": null,
           "Type": "Regular"
         }
       ],
@@ -535,7 +828,26 @@
       "records": [
         {
           "custom": false,
-          "fullName": "Admin",
+          "fullName": "System Administrator",
+          "loginHours": {},
+          "loginIpRanges": [],
+          "userLicense": "Salesforce"
+        },
+        {
+          "custom": true,
+          "fullName": "Cloned Admin",
+          "loginHours": {},
+          "loginIpRanges": [
+            {
+              "endAddress": "255.255.255.255",
+              "startAddress": "0.0.0.0"
+            }
+          ],
+          "userLicense": "Salesforce"
+        },
+        {
+          "custom": false,
+          "fullName": "Standard User",
           "loginHours": {},
           "loginIpRanges": [
             {
@@ -543,6 +855,13 @@
               "startAddress": "198.51.100.8"
             }
           ],
+          "userLicense": "Salesforce"
+        },
+        {
+          "custom": false,
+          "fullName": "Guest User",
+          "loginHours": {},
+          "loginIpRanges": [],
           "userLicense": "Salesforce"
         }
       ],
@@ -558,6 +877,7 @@
         {
           "FolderId": "00l000000000001",
           "Id": "015000000000001",
+          "IsPublic": true,
           "Name": "Logo",
           "Type": "png"
         }
@@ -600,8 +920,8 @@
         {
           "fullName": "ExampleSSO",
           "issuer": "https://idp.example.test",
-          "requestSignatureMethod": "RSA-SHA256",
-          "samlVersion": "SAML 2.0"
+          "requestSignatureMethod": "RSA-SHA1",
+          "samlVersion": "1.1"
         }
       ],
       "source": "metadata",
@@ -629,7 +949,7 @@
           "has_modify_all_data": true,
           "has_view_setup": true,
           "permission_set_ids": [
-            "0PSMAD000000001"
+            "0PSADMIN0000001"
           ]
         }
       ],
@@ -647,17 +967,39 @@
           "networkAccess": {
             "ipRanges": [
               {
-                "end": "203.0.113.20",
-                "start": "203.0.113.10"
+                "end": "255.255.255.255",
+                "start": "0.0.0.0"
               }
             ]
           },
           "passwordPolicies": {
-            "minimumPasswordLength": "8"
+            "complexity": "NoRestriction",
+            "expiration": "Never",
+            "historyRestriction": "NoHistory",
+            "lockoutInterval": "FiveMinutes",
+            "maxLoginAttempts": "NoLimit",
+            "minimumPasswordLength": "5",
+            "obscureSecretAnswer": false
           },
           "sessionSettings": {
             "enableCSRFOnGet": false,
-            "enableCSRFOnPost": false
+            "enableCSRFOnPost": false,
+            "enableCacheAndAutocomplete": true,
+            "enableClickjackNonsetupSFDC": false,
+            "enableClickjackNonsetupUser": false,
+            "enableClickjackNonsetupUserHeaderless": false,
+            "enableClickjackSetup": false,
+            "enableContentSniffingProtection": false,
+            "enableXssProtection": false,
+            "enforceIpRangesEveryRequest": false,
+            "forceLogoutOnSessionTimeout": false,
+            "forceRelogin": false,
+            "identityConfirmationOnEmailChange": false,
+            "lockSessionsToDomain": false,
+            "lockSessionsToIp": false,
+            "requireHttpOnly": false,
+            "requireHttps": false,
+            "sessionTimeout": "TwentyFourHours"
           }
         }
       ],
@@ -671,16 +1013,76 @@
       "reason": null,
       "records": [
         {
-          "Action": "changedpassword",
+          "Action": "permsetAssign",
           "CreatedBy": {
             "Username": "ada@example.test"
           },
           "CreatedById": "005USER00000001",
           "CreatedDate": "2026-11-01T00:00:00Z",
           "DelegateUser": null,
-          "Display": "Changed password policy",
+          "Display": "Assigned permission set Superuser with Modify All Data",
           "Id": "0At000000000001",
           "Section": "Manage Users"
+        },
+        {
+          "Action": "suOrgAdminLogin",
+          "CreatedBy": {
+            "Username": "ada@example.test"
+          },
+          "CreatedById": "005USER00000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DelegateUser": null,
+          "Display": "Logged in using Login As",
+          "Id": "0At000000000002",
+          "Section": "Manage Users"
+        },
+        {
+          "Action": "sessionTimeout",
+          "CreatedBy": {
+            "Username": "ada@example.test"
+          },
+          "CreatedById": "005USER00000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DelegateUser": null,
+          "Display": "Changed session timeout to 24 hours",
+          "Id": "0At000000000003",
+          "Section": "Security Controls"
+        },
+        {
+          "Action": "remoteSite",
+          "CreatedBy": {
+            "Username": "ada@example.test"
+          },
+          "CreatedById": "005USER00000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DelegateUser": null,
+          "Display": "Created remote site setting Unsafe",
+          "Id": "0At000000000004",
+          "Section": "Security Controls"
+        },
+        {
+          "Action": "sharingRule",
+          "CreatedBy": {
+            "Username": "ada@example.test"
+          },
+          "CreatedById": "005USER00000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DelegateUser": null,
+          "Display": "Changed guest user sharing rule",
+          "Id": "0At000000000005",
+          "Section": "Security Controls"
+        },
+        {
+          "Action": "mfaChange",
+          "CreatedBy": {
+            "Username": "ada@example.test"
+          },
+          "CreatedById": "005USER00000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DelegateUser": null,
+          "Display": "Disabled multi-factor authentication",
+          "Id": "0At000000000006",
+          "Section": "Security Controls"
         }
       ],
       "source": "rest",
@@ -693,9 +1095,16 @@
       "reason": null,
       "records": [
         {
-          "ParentId": "0PSMAD000000001",
+          "Id": "0J0LEAK00000001",
+          "ParentId": "0PSGUEST0000001",
           "SetupEntityId": "01pLEAK00000001",
           "SetupEntityType": "ApexClass"
+        },
+        {
+          "Id": "0J0FLOW00000001",
+          "ParentId": "0PSGUEST0000001",
+          "SetupEntityId": "300FLOW00000001",
+          "SetupEntityType": "FlowDefinition"
         }
       ],
       "source": "rest",
@@ -708,10 +1117,22 @@
       "reason": null,
       "records": [
         {
+          "ExternalSharingModel": "Read",
+          "InternalSharingModel": "ReadWrite",
+          "IsCustomizable": true,
+          "QualifiedApiName": "Account"
+        },
+        {
           "ExternalSharingModel": "Private",
           "InternalSharingModel": "Private",
           "IsCustomizable": true,
-          "QualifiedApiName": "Account"
+          "QualifiedApiName": "Contact"
+        },
+        {
+          "ExternalSharingModel": "Read",
+          "InternalSharingModel": "Private",
+          "IsCustomizable": true,
+          "QualifiedApiName": "Secret__c"
         }
       ],
       "source": "tooling",
@@ -724,27 +1145,32 @@
       "reason": null,
       "records": [
         {
-          "fullName": "Account.Team",
+          "fullName": "Account.Exposed",
           "sharingCriteriaRules": [
             {
               "accessLevel": "Read",
-              "booleanFilter": null,
-              "criteriaItems": [
-                {
-                  "field": "Name",
-                  "operation": "equals",
-                  "value": "Example"
-                }
-              ],
-              "description": "Internal read",
-              "fullName": "Team",
-              "label": "Team",
+              "fullName": "Account.Partners",
+              "sharedTo": {
+                "allPartnerUsers": true
+              }
+            },
+            {
+              "accessLevel": "Edit",
+              "fullName": "Account.Everyone",
               "sharedTo": {
                 "allInternalUsers": true
               }
             }
           ],
-          "sharingGuestRules": [],
+          "sharingGuestRules": [
+            {
+              "accessLevel": "Read",
+              "fullName": "Account.Guest",
+              "sharedTo": {
+                "guestUser": true
+              }
+            }
+          ],
           "sharingOwnerRules": []
         }
       ],
@@ -779,11 +1205,19 @@
       "records": [
         {
           "DebugLevelId": "7dl000000000001",
-          "ExpirationDate": "2026-11-02T00:00:00Z",
+          "ExpirationDate": "2026-12-31T00:00:00Z",
           "Id": "7tf000000000001",
           "LogType": "USER_DEBUG",
           "StartDate": "2026-11-01T00:00:00Z",
           "TracedEntityId": "005USER00000001"
+        },
+        {
+          "DebugLevelId": "7dl000000000001",
+          "ExpirationDate": "2026-11-28T12:00:00Z",
+          "Id": "7tf000000000002",
+          "LogType": "USER_DEBUG",
+          "StartDate": "2026-11-28T09:00:00Z",
+          "TracedEntityId": "005GUEST0000001"
         }
       ],
       "source": "tooling",
@@ -816,6 +1250,56 @@
           "IsFrozen": false,
           "IsPasswordLocked": false,
           "UserId": "005USER00000001"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000002"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000003"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000004"
+        },
+        {
+          "IsFrozen": true,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000005"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005GUEST0000001"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000006"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000007"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000008"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000009"
+        },
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000010"
         }
       ],
       "source": "rest",
@@ -830,6 +1314,7 @@
         {
           "CreatedDate": "2024-01-01T00:00:00Z",
           "Email": "ada@example.test",
+          "FederationIdentifier": null,
           "Id": "005USER00000001",
           "IsActive": true,
           "LastLoginDate": "2026-11-20T10:00:00Z",
@@ -845,6 +1330,7 @@
         {
           "CreatedDate": "2024-01-01T00:00:00Z",
           "Email": "bea@example.test",
+          "FederationIdentifier": null,
           "Id": "005USER00000002",
           "IsActive": true,
           "LastLoginDate": "2026-11-20T10:00:00Z",
@@ -860,6 +1346,7 @@
         {
           "CreatedDate": "2024-01-01T00:00:00Z",
           "Email": "cy@example.test",
+          "FederationIdentifier": null,
           "Id": "005USER00000003",
           "IsActive": true,
           "LastLoginDate": "2026-11-20T10:00:00Z",
@@ -875,6 +1362,7 @@
         {
           "CreatedDate": "2024-01-01T00:00:00Z",
           "Email": "dee@example.test",
+          "FederationIdentifier": null,
           "Id": "005USER00000004",
           "IsActive": true,
           "LastLoginDate": "2020-01-15T00:00:00Z",
@@ -890,12 +1378,13 @@
         {
           "CreatedDate": "2024-01-01T00:00:00Z",
           "Email": "eli@example.test",
+          "FederationIdentifier": null,
           "Id": "005USER00000005",
           "IsActive": true,
           "LastLoginDate": "2026-11-20T10:00:00Z",
           "Name": "eli",
           "Profile": {
-            "Name": "System Administrator",
+            "Name": "Standard User",
             "UserType": "Standard"
           },
           "ProfileId": "00eSTD000000001",
@@ -905,17 +1394,98 @@
         {
           "CreatedDate": "2024-01-01T00:00:00Z",
           "Email": "guest@example.test",
+          "FederationIdentifier": null,
           "Id": "005GUEST0000001",
           "IsActive": true,
           "LastLoginDate": null,
           "Name": "guest",
           "Profile": {
-            "Name": "Guest",
+            "Name": "Guest User",
             "UserType": "Guest"
           },
           "ProfileId": "00eGUEST0000001",
           "UserType": "Guest",
           "Username": "guest@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "test@example.test",
+          "FederationIdentifier": null,
+          "Id": "005USER00000006",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "test",
+          "Profile": {
+            "Name": "Standard User",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eSTD000000001",
+          "UserType": "Standard",
+          "Username": "test@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "never@example.test",
+          "FederationIdentifier": null,
+          "Id": "005USER00000007",
+          "IsActive": true,
+          "LastLoginDate": null,
+          "Name": "never",
+          "Profile": {
+            "Name": "Standard User",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eSTD000000001",
+          "UserType": "Standard",
+          "Username": "never@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "api.sync@example.test",
+          "FederationIdentifier": null,
+          "Id": "005USER00000008",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "api.sync",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "UserType": "Standard",
+          "Username": "api.sync@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "clone@example.test",
+          "FederationIdentifier": null,
+          "Id": "005USER00000009",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "clone",
+          "Profile": {
+            "Name": "Cloned Admin",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eCLONE0000001",
+          "UserType": "Standard",
+          "Username": "clone@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "sso@example.test",
+          "FederationIdentifier": "idp-user-1",
+          "Id": "005USER00000010",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "sso",
+          "Profile": {
+            "Name": "Standard User",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eSTD000000001",
+          "UserType": "Standard",
+          "Username": "sso@example.test"
         }
       ],
       "source": "rest",
@@ -945,7 +1515,7 @@
         {
           "ApiVersion": "62.0",
           "Id": "066000000000001",
-          "Markup": "<apex:page>hello</apex:page>",
+          "Markup": "<apex:page action=\"{!init}\">\n  <apex:outputText escape=\"false\" value=\"{!account.Name}\" />\n  <!-- <apex:outputText escape=\"false\" value=\"{!ignored}\" /> -->\n  <script>\n    var encoded = '{!JSENCODE(account.Name)}';\n    var raw = '{!account.Name}';\n  </script>\n</apex:page>\n",
           "Name": "Hello"
         }
       ],
@@ -966,12 +1536,12 @@
       "edition": "Developer Edition",
       "id": "00DFAKEORG001",
       "instance": "NA1",
-      "is_sandbox": false,
+      "is_sandbox": true,
       "name": "Example Org",
       "namespace": null
     },
     "scanning_user": {
-      "has_manage_mfa_api": false,
+      "has_manage_mfa_api": true,
       "has_modify_all_data": true,
       "has_view_setup": true,
       "id": "005USER00000001",

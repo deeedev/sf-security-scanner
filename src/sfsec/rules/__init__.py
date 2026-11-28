@@ -11,14 +11,18 @@ def load_rules() -> None:
     if _LOADED:
         return
     from sfsec.rules import (  # noqa: F401
+        auth,
         code,
         data,
         guest,
         hc,
         integ,
+        mon,
         net,
         priv,
+        pwd,
         sess,
+        share,
         user,
     )
 

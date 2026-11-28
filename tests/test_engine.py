@@ -45,20 +45,28 @@ def test_per_rule_cap_limits_three_high_findings() -> None:
     assert score.by_category["Privileged Access"] == 84
 
 
-def test_registry_is_the_ten_seed_rules() -> None:
+def test_registry_lists_the_full_catalogue() -> None:
     load_rules()
-    assert rule_ids() == [
-        "CODE-001",
-        "CODE-004",
-        "DATA-001",
-        "GUEST-002",
-        "HC-001",
-        "INTEG-006",
-        "NET-003",
-        "PRIV-001",
-        "SESS-006",
-        "USER-001",
-    ]
+    counts: dict[str, int] = {}
+    for rule_id in rule_ids():
+        prefix = rule_id.split("-", 1)[0]
+        counts[prefix] = counts.get(prefix, 0) + 1
+    assert counts == {
+        "HC": 3,
+        "PRIV": 11,
+        "USER": 7,
+        "AUTH": 6,
+        "SESS": 11,
+        "PWD": 7,
+        "NET": 6,
+        "SHARE": 4,
+        "GUEST": 8,
+        "INTEG": 8,
+        "CODE": 12,
+        "MON": 5,
+        "DATA": 3,
+    }
+    assert len(rule_ids()) == 91
     with pytest.raises(RuntimeError, match="duplicate rule"):
         register_rule(get_rule("HC-001"))
 

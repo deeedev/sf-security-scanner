@@ -1,22 +1,41 @@
-"""Code seed rules: sharing keywords and hardcoded secrets."""
+"""Custom code rules. Managed package source is never in these datasets."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from sfsec.analyzers.apex import issue_index, sharing_kind
+from sfsec.analyzers.apex import has_entry_point, issue_index, sharing_kind
+from sfsec.analyzers.patterns import (
+    crud_hits,
+    crypto_hits,
+    debug_hits,
+    dom_hits,
+    hardcoded_id_hits,
+    http_callout_hits,
+    redirect_hits,
+    soql_injection_hits,
+    visualforce_hits,
+)
 from sfsec.analyzers.secrets import find_secrets, mask_line
 from sfsec.analyzers.source_cleaner import clean_source, line_of
-from sfsec.engine.models import AffectedItem, Severity, Status
+from sfsec.engine.models import AffectedItem, Severity
 from sfsec.engine.rule import RuleContext, RuleOutcome, build_finding, registered, rule
+from sfsec.rules.support import code_finding, failed, skip, source_units
 
-_SHARING_REFERENCE = (
+_SHARING = (
     "https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_keywords_sharing.htm",
 )
-_SECRET_REFERENCE = (
-    "https://developer.salesforce.com/docs/atlas.en-us.secure_coding_guide.meta/secure_coding_guide/secure_coding_guidelines.htm",
+_INJECTION = (
+    "https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/pages_security_tips_soql_injection.htm",
 )
-
+_CRUD = ("https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_perms_enforcing.htm",)
+_SECURE = (
+    "https://developer.salesforce.com/docs/atlas.en-us.secure_coding_guide.meta/secure_coding_guide/"
+    "secure_coding_guidelines.htm",
+)
+_VF = ("https://developer.salesforce.com/docs/atlas.en-us.pages.meta/pages/pages_security_tips_xss.htm",)
+_CRYPTO = ("https://developer.salesforce.com/docs/atlas.en-us.apexref.meta/apexref/apex_classes_restful_crypto.htm",)
+_API = ("https://help.salesforce.com/s/articleView?id=sf.code_apex_api.htm&type=5",)
 _KIND_SEVERITY = {
     "without_entry": Severity.HIGH,
     "no_sharing_entry": Severity.MEDIUM,
@@ -27,15 +46,13 @@ _KIND_SUMMARY = {
     "no_sharing_entry": "entry-point class declares no sharing keyword",
     "without_plain": "without sharing class has no entry point",
 }
-
-_SOURCE_FIELDS = (
-    ("apex_classes", "Body", "ApexClass", "Name"),
-    ("apex_triggers", "Body", "ApexTrigger", "Name"),
-    ("visualforce_pages", "Markup", "ApexPage", "Name"),
-    ("visualforce_components", "Markup", "ApexComponent", "Name"),
-    ("aura_sources", "Source", "AuraDefinition", "AuraDefinitionBundle.DeveloperName"),
-    ("lwc_sources", "Source", "LightningComponentResource", "FilePath"),
-)
+_SEVERITY = {
+    "critical": Severity.CRITICAL,
+    "high": Severity.HIGH,
+    "medium": Severity.MEDIUM,
+    "low": Severity.LOW,
+    "info": Severity.INFO,
+}
 
 
 @rule(
@@ -59,44 +76,89 @@ _SOURCE_FIELDS = (
         "on queries and DML. Do not leave without sharing on a class that has "
         "@AuraEnabled, webservice, @RestResource, @RemoteAction, or @InvocableMethod."
     ),
-    references=_SHARING_REFERENCE,
+    references=_SHARING,
     tags=("apex", "sharing"),
 )
 def check_sharing(ctx: RuleContext) -> RuleOutcome:
     """Evaluate cleaned Apex so comments and strings do not count as sharing keywords."""
-    classes = ctx.records("apex_classes")
-    if not classes or all(not isinstance(record.get("Body"), str) or not record.get("Body") for record in classes):
-        return RuleOutcome(Status.NOT_EVALUATED, reason="apex source was not collected")
+    units, outcome = _apex(ctx)
+    if outcome is not None:
+        return outcome
     findings = []
-    for record in classes:
-        body = record.get("Body")
-        if not isinstance(body, str) or not body.strip() or not isinstance(record.get("Id"), str):
+    for unit in units:
+        if unit["dataset"] != "apex_classes":
             continue
-        cleaned = clean_source(body)
+        cleaned = clean_source(unit["text"], language="apex")
         kind = sharing_kind(cleaned)
         if kind is None:
             continue
         index = issue_index(cleaned, kind)
-        line_number, snippet = line_of(body, index)
+        line_number, snippet = line_of(unit["text"], index)
         findings.append(
             build_finding(
                 registered("CODE-001"),
-                summary=f"{record.get('Name') or record['Id']}: {_KIND_SUMMARY[kind]}",
+                summary=f"{unit['name']}: {_KIND_SUMMARY[kind]}",
                 severity=_KIND_SEVERITY[kind],
                 affected=[
-                    AffectedItem(
-                        type="ApexClass",
-                        id=record["Id"],
-                        name=str(record.get("Name") or record["Id"]),
-                        detail=f"line {line_number}",
-                    )
+                    AffectedItem(type="ApexClass", id=unit["id"], name=unit["name"], detail=f"line {line_number}")
                 ],
                 evidence={"total": 1, "line": line_number, "snippet": snippet, "kind": kind},
             )
         )
-    if not findings:
-        return RuleOutcome(Status.PASS)
-    return RuleOutcome(Status.FAIL, findings=findings)
+    return failed(findings)
+
+
+@rule(
+    id="CODE-002",
+    title="Dynamic SOQL or SOSL built from a non-literal",
+    category="Custom Code",
+    severity=Severity.HIGH,
+    requires=("apex_classes",),
+    description=(
+        "Database.query, countQuery, getQueryLocator, or Search.query whose argument is concatenated "
+        "with a non-literal, or is a variable assigned from one, and is not wrapped in String.escapeSingleQuotes. "
+        "Database.queryWithBinds is not a finding. Comments and string contents are blanked first."
+    ),
+    risk=(
+        "A value from a parameter or a request can change the query and return or modify records the user should not "
+        "reach."
+    ),
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes. Bind variables with Database.queryWithBinds or a :bind in a static "
+        "query, "
+        "or wrap the untrusted fragment in String.escapeSingleQuotes."
+    ),
+    references=_INJECTION,
+    tags=("apex", "injection"),
+)
+def check_injection(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-002", soql_injection_hits, "dynamic query")
+
+
+@rule(
+    id="CODE-003",
+    title="Entry-point Apex does not enforce CRUD or FLS",
+    category="Custom Code",
+    severity=Severity.MEDIUM,
+    requires=("apex_classes",),
+    description=(
+        "SOQL or DML inside an @AuraEnabled, @RemoteAction, @InvocableMethod, webservice, or @RestResource method "
+        "that does not use WITH USER_MODE, WITH SECURITY_ENFORCED, Security.stripInaccessible, AccessLevel.USER_MODE, "
+        "isAccessible, as user, or an isCreateable/isUpdateable/isDeletable check in that method."
+    ),
+    risk=(
+        "Entry points run for users who did not write the class. Without an enforcement keyword the class can ignore "
+        "their permissions."
+    ),
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes. Add WITH USER_MODE to queries and as user to DML, "
+        "or check isAccessible, isCreateable, isUpdateable, and isDeletable before the operation."
+    ),
+    references=_CRUD,
+    tags=("apex", "fls"),
+)
+def check_crud(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-003", crud_hits, "missing CRUD/FLS enforcement")
 
 
 @rule(
@@ -126,19 +188,17 @@ def check_sharing(ctx: RuleContext) -> RuleOutcome:
         "value in a Named Credential or an External Credential (Setup > Security > "
         "Named Credentials) and reference that from Apex. Do not commit the replacement."
     ),
-    references=_SECRET_REFERENCE,
+    references=_SECURE,
     tags=("secrets",),
 )
 def check_secrets(ctx: RuleContext) -> RuleOutcome:
     """Secrets are detected on raw source. The stored snippet is masked."""
-    units = list(_source_units(ctx))
+    units = source_units(ctx)
     if not units:
-        return RuleOutcome(Status.NOT_EVALUATED, reason="source was not collected")
+        return skip("source was not collected")
     findings = []
     for unit in units:
         text = unit["text"]
-        if not isinstance(text, str):
-            continue
         hits = find_secrets(text)
         if not hits:
             continue
@@ -149,58 +209,287 @@ def check_secrets(ctx: RuleContext) -> RuleOutcome:
         if len(snippet) > 160:
             snippet = snippet[:157] + "..."
         matches = [
-            {
-                "line": line_of(text, hit["start"])[0],
-                "pattern": hit["pattern"],
-                "masked": hit["masked"],
-            }
-            for hit in hits
+            {"line": line_of(text, hit["start"])[0], "pattern": hit["pattern"], "masked": hit["masked"]} for hit in hits
         ]
         findings.append(
             build_finding(
                 registered("CODE-004"),
                 summary=f"{unit['name']} contains {len(hits)} hardcoded secret(s)",
                 affected=[
-                    AffectedItem(
-                        type=unit["type"],
-                        id=unit["id"],
-                        name=unit["name"],
-                        detail=f"line {line_number}",
-                    )
+                    AffectedItem(type=unit["type"], id=unit["id"], name=unit["name"], detail=f"line {line_number}")
                 ],
                 evidence={"total": len(hits), "line": line_number, "snippet": snippet, "matches": matches},
             )
         )
-    if not findings:
-        return RuleOutcome(Status.PASS)
-    return RuleOutcome(Status.FAIL, findings=findings)
+    return failed(findings)
 
 
-def _source_units(ctx: RuleContext) -> list[dict[str, Any]]:
-    units: list[dict[str, Any]] = []
-    for dataset, field, type_name, name_field in _SOURCE_FIELDS:
-        for record in ctx.records(dataset):
-            text = record.get(field)
-            record_id = record.get("Id")
-            if not isinstance(text, str) or not text.strip() or not isinstance(record_id, str):
-                continue
-            units.append(
-                {
-                    "text": text,
-                    "type": type_name,
-                    "id": record_id,
-                    "name": _record_name(record, name_field, record_id),
-                }
+@rule(
+    id="CODE-005",
+    title="Hardcoded Salesforce record id",
+    category="Custom Code",
+    severity=Severity.LOW,
+    requires=("apex_classes",),
+    description=(
+        "15- or 18-character ids in Apex whose key prefix is 001, 003, 005, 00e, or 012. "
+        "Ids inside comments are ignored. Ids inside strings are reported."
+    ),
+    risk=(
+        "A hardcoded id points at a row that does not exist in the next sandbox, or at a row the author did not "
+        "mean to ship."
+    ),
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes. Replace the id with a query, a custom setting, or a custom metadata "
+        "record."
+    ),
+    references=_SECURE,
+    tags=("apex",),
+)
+def check_ids(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-005", hardcoded_id_hits, "hardcoded id")
+
+
+@rule(
+    id="CODE-006",
+    title="Visualforce output is not encoded",
+    category="Custom Code",
+    severity=Severity.HIGH,
+    requires=("visualforce_pages",),
+    description=(
+        'escape="false" is high. A merge field inside <script> without JSENCODE or JSINHTMLENCODE is medium. '
+        "An apex:page action attribute is informational. HTML comments are ignored."
+    ),
+    risk=(
+        "Unescaped output and a merge field inside a script are cross-site scripting. A page action runs on load and "
+        "can be a CSRF target."
+    ),
+    remediation=(
+        'Open Setup > Custom Code > Visualforce Pages. Remove escape="false", wrap script merges in JSENCODE, '
+        "and review any apex:page action that changes data."
+    ),
+    references=_VF,
+    tags=("visualforce",),
+)
+def check_visualforce(ctx: RuleContext) -> RuleOutcome:
+    units = [unit for unit in source_units(ctx) if unit["dataset"] in {"visualforce_pages", "visualforce_components"}]
+    if not any(unit["dataset"] == "visualforce_pages" for unit in source_units(ctx, ("visualforce_pages",))):
+        pages = source_units(ctx, ("visualforce_pages",))
+        if not pages and not units:
+            return skip("source was not collected")
+    if not units:
+        return skip("source was not collected")
+    return _hits(ctx, "CODE-006", units, visualforce_hits, "visualforce")
+
+
+@rule(
+    id="CODE-007",
+    title="Aura or LWC DOM XSS sink",
+    category="Custom Code",
+    severity=Severity.MEDIUM,
+    requires=("aura_sources", "lwc_sources"),
+    description=(
+        "innerHTML assignment, outerHTML, insertAdjacentHTML, document.write, eval, new Function, "
+        'and aura:unescapedHtml are medium. lwc:dom="manual" is info unless the same file also assigns innerHTML.'
+    ),
+    risk="These sinks turn a value the component received into HTML or script in the user's browser.",
+    remediation=(
+        "Open the component in Setup > Custom Code > Lightning Components. "
+        "Use text content or a framework expression instead of innerHTML, eval, or aura:unescapedHtml."
+    ),
+    references=_SECURE,
+    tags=("lwc", "aura"),
+)
+def check_dom(ctx: RuleContext) -> RuleOutcome:
+    units = [unit for unit in source_units(ctx) if unit["dataset"] in {"aura_sources", "lwc_sources"}]
+    if not units:
+        return skip("source was not collected")
+    findings = []
+    for unit in units:
+        for hit in dom_hits(unit["text"], language=str(unit["language"])):
+            findings.append(
+                code_finding(
+                    "CODE-007",
+                    summary=f"{unit['name']}: {hit['detail']}",
+                    type_name=unit["type"],
+                    record_id=unit["id"],
+                    name=unit["name"],
+                    source=unit["text"],
+                    start=hit["start"],
+                    severity=_SEVERITY[hit["severity"]],
+                    kind=hit["kind"],
+                )
             )
-    return units
+    return failed(findings)
 
 
-def _record_name(record: dict[str, Any], name_field: str, fallback: str) -> str:
-    if "." in name_field:
-        relation, sub = name_field.split(".", 1)
-        nested = record.get(relation)
-        if isinstance(nested, dict) and isinstance(nested.get(sub), str):
-            return nested[sub]
-        return fallback
-    value = record.get(name_field)
-    return value if isinstance(value, str) and value else fallback
+@rule(
+    id="CODE-008",
+    title="Apex callout uses an http:// endpoint",
+    category="Custom Code",
+    severity=Severity.MEDIUM,
+    requires=("apex_classes",),
+    description=(
+        "setEndpoint calls whose literal argument starts with http://. https:// is not a finding. Comments are ignored."
+    ),
+    risk="The callout, including any credential it sends, is readable on the network.",
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes and change setEndpoint to an https:// URL, "
+        "or move the URL to a Named Credential under Setup > Security > Named Credentials."
+    ),
+    references=_SECURE,
+    tags=("apex",),
+)
+def check_callouts(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-008", http_callout_hits, "http callout")
+
+
+@rule(
+    id="CODE-009",
+    title="System.debug logs a sensitive variable",
+    category="Custom Code",
+    severity=Severity.MEDIUM,
+    requires=("apex_classes",),
+    description=(
+        "System.debug arguments that reference a variable whose name contains password, token, secret, ssn, "
+        "credit card, or authorization. The same words inside a string are not a finding."
+    ),
+    risk="Debug logs are readable by anyone with View Debug Logs, and they retain the value after the transaction.",
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes and remove System.debug of secrets. Log an identifier, not the secret."
+    ),
+    references=_SECURE,
+    tags=("apex",),
+)
+def check_debug(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-009", debug_hits, "debug of a sensitive variable")
+
+
+@rule(
+    id="CODE-010",
+    title="Apex uses MD5 or SHA-1",
+    category="Custom Code",
+    severity=Severity.LOW,
+    requires=("apex_classes",),
+    description="Crypto.generateDigest of MD5 or SHA-1, or Crypto.generateMac of hmacMD5. SHA-256 is not a finding.",
+    risk="MD5 and SHA-1 are practical to collide. A signature or a password hash built on them can be forged.",
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes. Use Crypto.generateDigest with SHA256, or a MAC that is not hmacMD5."
+    ),
+    references=_CRYPTO,
+    tags=("apex",),
+)
+def check_crypto(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-010", crypto_hits, "weak crypto")
+
+
+@rule(
+    id="CODE-011",
+    title="PageReference built from a request parameter",
+    category="Custom Code",
+    severity=Severity.MEDIUM,
+    requires=("apex_classes",),
+    description=(
+        "new PageReference whose argument comes from ApexPages.currentPage().getParameters() "
+        "and is not passed through a method named validate, allowlist, or sanitize."
+    ),
+    risk="An open redirect sends the user to a site the attacker chose, using the Salesforce domain as the lure.",
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes. Compare the parameter to a fixed path or an allowlist before "
+        "constructing the PageReference."
+    ),
+    references=_SECURE,
+    tags=("apex",),
+)
+def check_redirect(ctx: RuleContext) -> RuleOutcome:
+    return _scan(ctx, "CODE-011", redirect_hits, "open redirect")
+
+
+@rule(
+    id="CODE-012",
+    title="Entry-point class uses an Apex API version older than 45.0",
+    category="Custom Code",
+    severity=Severity.LOW,
+    requires=("apex_classes",),
+    description=(
+        "Apex classes with an entry point whose ApiVersion is below 45.0. "
+        "Classes without an entry point are not reported. Version 45.0 itself passes."
+    ),
+    risk="API versions before 45.0 keep older security behaviour for sharing, CSRF, and callouts.",
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes, raise the API version to 45.0 or newer, and retest the entry points."
+    ),
+    references=_API,
+    tags=("apex",),
+)
+def check_api_version(ctx: RuleContext) -> RuleOutcome:
+    units, outcome = _apex(ctx)
+    if outcome is not None:
+        return outcome
+    findings = []
+    for unit in units:
+        if unit["dataset"] != "apex_classes":
+            continue
+        version = _version(unit["record"].get("ApiVersion"))
+        if version is None or version >= 45.0:
+            continue
+        if not has_entry_point(clean_source(unit["text"], language="apex")):
+            continue
+        findings.append(
+            code_finding(
+                "CODE-012",
+                summary=f"{unit['name']} is API version {version:g} and has an entry point",
+                type_name="ApexClass",
+                record_id=unit["id"],
+                name=unit["name"],
+                source=unit["text"],
+                start=0,
+                severity=Severity.LOW,
+                kind="api_version",
+            )
+        )
+    return failed(findings)
+
+
+def _apex(ctx: RuleContext) -> tuple[list[dict[str, Any]], RuleOutcome | None]:
+    units = [unit for unit in source_units(ctx) if unit["dataset"] in {"apex_classes", "apex_triggers"}]
+    classes = [unit for unit in units if unit["dataset"] == "apex_classes"]
+    if not classes:
+        return [], skip("apex source was not collected")
+    return units, None
+
+
+def _scan(ctx: RuleContext, rule_id: str, detector: Any, label: str) -> RuleOutcome:
+    units, outcome = _apex(ctx)
+    if outcome is not None:
+        return outcome
+    return _hits(ctx, rule_id, units, detector, label)
+
+
+def _hits(ctx: RuleContext, rule_id: str, units: list[dict[str, Any]], detector: Any, label: str) -> RuleOutcome:
+    del ctx, label
+    findings = []
+    for unit in units:
+        for hit in detector(unit["text"]):
+            findings.append(
+                code_finding(
+                    rule_id,
+                    summary=f"{unit['name']}: {hit['detail']}",
+                    type_name=unit["type"],
+                    record_id=unit["id"],
+                    name=unit["name"],
+                    source=unit["text"],
+                    start=hit["start"],
+                    severity=_SEVERITY[hit["severity"]],
+                    kind=hit["kind"],
+                )
+            )
+    return failed(findings)
+
+
+def _version(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
