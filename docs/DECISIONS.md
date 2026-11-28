@@ -180,9 +180,10 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   schema v1, every dataset key, attributes already removed, public URLs already
   host-only. `low_privilege_user` marks Health Check, Health Check risks, MFA,
   setup audit trail, and every metadata dataset except `security_settings` as
-  `unavailable`. `security_settings` stays `ok` with CSRF enabled so session
-  fallbacks in a later phase can still run. Code datasets are `unavailable`, so
-  the code rules are `NOT_EVALUATED`.
+  `unavailable`. `security_settings` stays `ok`. Phase 2 keeps CSRF, clickjack,
+  and XSS protection on in that snapshot and weakens the other session and
+  password settings, so the Health Check fallbacks run and fail. See Phase 2.
+  Code datasets stay `unavailable`, so the code rules are `NOT_EVALUATED`.
 - Analysis fixtures use `collected_at` `2026-11-28T10:00:00Z` as the rule clock.
 - Identifiers in fixtures are short and fake (`00DFAKEORG001`, `ada@example.test`).
   They are not org ids, usernames, or tokens from a real org. Session-shaped tokens
@@ -199,3 +200,91 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - No live org was contacted. Collector tests use `respx` against `https://example.test`.
 - Pagination, retries, SOAP chunking, and the 401 refresh are covered with mocks,
   not with Salesforce.
+
+## Phase 2 — rule catalogue
+
+- `insecure_org` holds the weak session, password, and network data and an `ok`
+  `health_check_risks` dataset. Rules with `fallback_for="HC"` are
+  `NOT_EVALUATED` with reason `covered by Salesforce Health Check (HC-002/HC-003)`.
+  Every other rule fails. The "every rule fires" test then marks
+  `health_check_risks` unavailable and asserts the fallback rules fail. That is
+  the documented exemption: a single analysis of `insecure_org` cannot fail a
+  fallback and HC-002/HC-003 at the same time, because the runner skips fallbacks
+  when Health Check risks were collected.
+- `hardened_org` has no findings. Evaluated rules pass. The same fallbacks are
+  `NOT_EVALUATED` and are left out of the coverage denominator, so coverage is
+  1.0, the score is 100, and the grade is A. Hiding `health_check_risks` on that
+  snapshot makes the fallbacks run, and they pass.
+- `low_privilege_user` keeps the hardened records except `security_settings`.
+  Clickjack, CSRF, and XSS stay on (`SESS-005`, `SESS-006`, `SESS-008` pass) and
+  the org IP range stays tight (`NET-001` passes). The other session and password
+  settings are weak, and because Health Check risks are unavailable the fallbacks
+  run and fail. The score is not 100.
+- `build_finding` takes an optional `title`. HC-002 and HC-003 use it so the
+  finding title is the setting group plus the setting. INFORMATIONAL and
+  MEETS_STANDARD rows are ignored.
+- AUTH-001 treats a non-empty `FederationIdentifier` as SSO and does not flag
+  that user. AUTH-002 does not apply that exemption to users who hold Modify All
+  Data. The finding states the assumption.
+- PRIV-007 flags a profile-owned Modify All Data permission set whose profile is
+  not System Administrator. When `profiles_metadata` is `ok`, only a `fullName`
+  with `custom` true is flagged. When that dataset is unavailable, the name is
+  enough. The hardened admin profile is named System Administrator so the
+  low-privilege snapshot, which cannot read profile metadata, does not fail.
+- PRIV-008 fails when strictly more than half of active internal users
+  (`UserType` Standard, `IsActive` true) hold Export Reports: `holders * 2 >
+  internal`.
+- PRIV-010 is `NOT_EVALUATED` when `PermissionsBypassMFAForUiLogins` is absent
+  from every permission set. PRIV-011 passes when there are no assignments,
+  is `NOT_EVALUATED` when assignments exist but none carry `ExpirationDate`,
+  and is informational when a privileged assignment has the key and it is blank.
+- MON-003 declares `requires=()` and reads `transaction_security_policies`
+  itself. Unavailable becomes an informational finding (usually not licensed),
+  not the runner's `NOT_EVALUATED`. An `ok` dataset with no enabled or active
+  policy is low. An enabled or active policy passes.
+- DATA-002 treats each `public_documents` row as exposed unless `IsPublic` is
+  explicitly false. The collector already limits that dataset to public rows, so
+  an empty dataset passes.
+- Connected apps are merged on a lowercase alphanumeric name, so a REST name
+  `Loose App` matches metadata `fullName` `Loose_App`. OAuth tokens match
+  `AppName` to the REST name.
+- The integration-user pattern is case-insensitive and can match `service`
+  inside a name such as Customer Service. That is accepted.
+- `clean_source` keeps offsets and newlines. `strings=True` blanks string and
+  template contents. `strings=False` still walks string boundaries, so `//`
+  inside a string is not a comment, and the contents stay. Markup blanks HTML
+  comments only. `//` is not a comment in markup, because URLs contain it.
+  `${...}` in a JavaScript template is scanned as code, including nested templates.
+- CODE-004 scans raw source. Hardcoded ids, `http://` callouts, weak digests,
+  and Visualforce attributes scan comment-cleaned source with strings kept,
+  because the signal is inside a literal. Sharing, SOQL injection, debug calls,
+  and open redirects scan fully cleaned source. CRUD/FLS looks for an
+  enforcement token in the comment-cleaned method (strings kept), so
+  `WITH USER_MODE` inside a query literal counts and a comment does not.
+- Limitation: CRUD/FLS enforcement is method-scoped. One safe token anywhere in
+  the method covers every query and DML in that method. SOQL injection is also
+  judged per method. A file the method regex does not split is one method with
+  no parameters. `Database.queryWithBinds` is not a finding. A value wrapped in
+  `String.escapeSingleQuotes` is not a finding. A bare identifier that is neither
+  a parameter nor the target of an assignment is not treated as tainted.
+- Guest Apex: `without sharing` is critical even with no entry point.
+  `@AuraEnabled` or `@RemoteAction` without `with sharing` or `inherited sharing`
+  is high. That is narrower than the CODE-001 entry-point list.
+- CODE-007: `lwc:dom="manual"` alone is informational. The same file assigning
+  `innerHTML` raises that hit to medium.
+- An org or profile IP range of exactly 65536 addresses is not high. One more
+  address is. The entire IPv4 or IPv6 space is critical. Password length under 8
+  is high; length from 8 up to but not including `min_password_length` (12) is
+  low. Lockout of 15 minutes passes; under 15 fails; Forever passes. Password
+  expiration `Never` is informational and the text names NIST 800-63B and MFA.
+- Coverage `fail_under = 85` is set in `pyproject.toml`, so
+  `pytest --cov=sfsec` enforces it. Pytest uses `--import-mode=importlib` so
+  `tests/rules/test_auth.py` does not collide with `tests/test_auth.py`.
+- `docs/RULES.md` is the output of `sfsec rules list --format md`. A test
+  compares the committed file to that command.
+
+## Not verified in phase 2
+
+- No live org was contacted. No network calls were added to tests.
+- Code findings are heuristic. Managed-package bodies are still not scanned.
+- Guest checks read configuration. They do not open a site.
