@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
+  <soapenv:Body>
+    <readMetadataResponse>
+      <result>
+        <records>
+          <fullName>Security</fullName>
+          <networkAccess>
+            <ipRanges>
+              <start>203.0.113.1</start>
+              <end>203.0.113.10</end>
+            </ipRanges>
+          </networkAccess>
+          <guestUser/>
+        </records>
+      </result>
+    </readMetadataResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

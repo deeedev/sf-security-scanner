@@ -1,0 +1,976 @@
+{
+  "datasets": {
+    "apex_classes": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexClass",
+      "reason": null,
+      "records": [
+        {
+          "ApiVersion": "62.0",
+          "Body": "public with sharing class Safe {\n    public static String go() {\n        return 'ok';\n    }\n}\n",
+          "Id": "01pSAFE00000001",
+          "Name": "Safe",
+          "Status": "Active"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "apex_triggers": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexTrigger",
+      "reason": null,
+      "records": [
+        {
+          "ApiVersion": "62.0",
+          "Body": "trigger AccountTrigger on Account (before insert) { }",
+          "Id": "01q000000000001",
+          "Name": "AccountTrigger",
+          "TableEnumOrId": "Account"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "aura_sources": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM AuraDefinition",
+      "reason": null,
+      "records": [
+        {
+          "AuraDefinitionBundle": {
+            "DeveloperName": "Example"
+          },
+          "DefType": "CONTROLLER",
+          "Id": "0Ad000000000001",
+          "Source": "({ doInit: function(cmp) {} })"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "auth_providers": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM AuthProvider",
+      "reason": null,
+      "records": [
+        {
+          "DeveloperName": "ExampleAuth",
+          "ExecutionUserId": "005USER00000001",
+          "Id": "0SO000000000001",
+          "ProviderType": "OpenIdConnect",
+          "RegistrationHandlerId": null
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "certificates": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Certificate",
+      "reason": null,
+      "records": [
+        {
+          "DeveloperName": "SsoGood",
+          "ExpirationDate": "2028-06-01T00:00:00Z",
+          "Id": "0P1GOOD00000001",
+          "IsPrivateKeyExportable": false,
+          "KeySize": 2048,
+          "MasterLabel": "SSO Good"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "connected_apps": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ConnectedApplication",
+      "reason": null,
+      "records": [
+        {
+          "Id": "0H4000000000001",
+          "Name": "Example App",
+          "OptionsAllowAdminApprovedUsersOnly": true,
+          "StartUrl": "https://app.example.test"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "connected_apps_metadata": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "fullName": "Example_App",
+          "oauthConfig": {
+            "callbackUrl": "https://app.example.test/callback",
+            "isAdminApproved": true,
+            "isPkceRequired": true,
+            "isSecretRequiredForRefreshToken": true,
+            "scopes": [
+              "Api",
+              "RefreshToken"
+            ]
+          },
+          "oauthPolicy": {
+            "ipRelaxation": "ENFORCE",
+            "refreshTokenPolicy": "infinite"
+          }
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "content_distributions": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ContentDistribution",
+      "reason": null,
+      "records": [
+        {
+          "ContentDocumentId": "069000000000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DistributionPublicUrl": "https://files.example.test",
+          "ExpiryDate": "2027-01-01T00:00:00Z",
+          "Id": "05DSAFE00000001",
+          "Name": "Roadmap",
+          "PreferencesExpires": true,
+          "PreferencesPasswordRequired": true
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "cors_origins": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "fullName": "https://app.example.test",
+          "urlPattern": "https://app.example.test"
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "csp_trusted_sites": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM CspTrustedSite",
+      "reason": null,
+      "records": [
+        {
+          "Context": "All",
+          "DeveloperName": "App",
+          "EndpointUrl": "https://app.example.test",
+          "Id": "0cs000000000001",
+          "IsActive": true,
+          "IsApplicableToConnectSrc": true
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "encryption_secrets": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM TenantSecret",
+      "reason": null,
+      "records": [
+        {
+          "Id": "0TS000000000001",
+          "Status": "Active",
+          "Type": "Data"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "event_log_files": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM EventLogFile",
+      "reason": null,
+      "records": [
+        {
+          "count": 12
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "field_permissions_guest": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM FieldPermissions",
+      "reason": null,
+      "records": [
+        {
+          "Field": "Account.Name",
+          "ParentId": "0PSGUEST0000001",
+          "PermissionsEdit": false,
+          "PermissionsRead": true,
+          "SobjectType": "Account"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "health_check": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM SecurityHealthCheck",
+      "reason": null,
+      "records": [
+        {
+          "DurableId": "hc-1",
+          "Id": "0HC000000000001",
+          "Score": 92
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "health_check_risks": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM SecurityHealthCheckRisks",
+      "reason": null,
+      "records": [
+        {
+          "DurableId": "risk-session",
+          "OrgValue": "2",
+          "RiskType": "MEETS_STANDARD",
+          "Setting": "SessionTimeout",
+          "SettingGroup": "SessionSettings",
+          "StandardValue": "2",
+          "risk": "MEETS_STANDARD"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "installed_packages": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM InstalledSubscriberPackage",
+      "reason": null,
+      "records": [
+        {
+          "Id": "0A3000000000001",
+          "SubscriberPackage": {
+            "Name": "Example Package",
+            "NamespacePrefix": "ex"
+          },
+          "SubscriberPackageVersion": {
+            "MajorVersion": "1",
+            "MinorVersion": "2",
+            "Name": "1.2"
+          }
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "login_history": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM LoginHistory",
+      "reason": null,
+      "records": [
+        {
+          "Application": "Browser",
+          "LoginTime": "2026-11-27T09:00:00Z",
+          "LoginType": "Application",
+          "SourceIp": "203.0.113.10",
+          "Status": "Success",
+          "TlsProtocol": "TLS 1.2",
+          "UserId": "005USER00000001"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "lwc_sources": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM LightningComponentResource",
+      "reason": null,
+      "records": [
+        {
+          "FilePath": "lwc/example/example.js",
+          "Id": "0Rd000000000001",
+          "LightningComponentBundle": {
+            "DeveloperName": "example"
+          },
+          "Source": "export default class Example {}"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "mfa_methods": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM TwoFactorMethodsInfo",
+      "reason": null,
+      "records": [
+        {
+          "HasSalesforceAuthenticator": true,
+          "HasTotp": true,
+          "UserId": "005USER00000001"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "named_credentials": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM NamedCredential",
+      "reason": null,
+      "records": [
+        {
+          "DeveloperName": "Billing",
+          "Endpoint": "https://billing.example.test",
+          "Id": "0XA000000000001",
+          "NamespacePrefix": null,
+          "PrincipalType": "NamedUser"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "networks": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Network",
+      "reason": null,
+      "records": [
+        {
+          "Id": "0DB000000000001",
+          "Name": "Customer",
+          "OptionsGuestFileAccessEnabled": false,
+          "Status": "Live",
+          "UrlPathPrefix": "customer"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "oauth_tokens": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM OauthToken",
+      "reason": null,
+      "records": [
+        {
+          "AppName": "Example App",
+          "CreatedDate": "2026-01-01T00:00:00Z",
+          "Id": "0Oa000000000001",
+          "LastUsedDate": "2026-11-01T00:00:00Z",
+          "UseCount": 4,
+          "UserId": "005USER00000001"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "object_permissions": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ObjectPermissions",
+      "reason": null,
+      "records": [
+        {
+          "Id": "110SAFE00000001",
+          "ParentId": "0PSGUEST0000001",
+          "PermissionsCreate": false,
+          "PermissionsDelete": false,
+          "PermissionsEdit": false,
+          "PermissionsModifyAllRecords": false,
+          "PermissionsRead": true,
+          "PermissionsViewAllRecords": false,
+          "SobjectType": "Task"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "organization": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Organization",
+      "reason": null,
+      "records": [
+        {
+          "DefaultAccountAccess": "None",
+          "DefaultCaseAccess": "None",
+          "DefaultContactAccess": "ControlledByParent",
+          "DefaultLeadAccess": "None",
+          "DefaultOpportunityAccess": "None",
+          "Id": "00DFAKEORG001",
+          "InstanceName": "NA1",
+          "IsSandbox": false,
+          "Name": "Example Org",
+          "NamespacePrefix": null,
+          "OrganizationType": "Developer Edition",
+          "TrialExpirationDate": null
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "permission_set_assignments": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM PermissionSetAssignment",
+      "reason": null,
+      "records": [
+        {
+          "AssigneeId": "005USER00000001",
+          "Id": "0Pa000000000001",
+          "PermissionSetGroupId": null,
+          "PermissionSetId": "0PSMAD000000001"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "permission_sets": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM PermissionSet",
+      "reason": null,
+      "records": [
+        {
+          "Id": "0PSMAD000000001",
+          "IsOwnedByProfile": true,
+          "Label": "Admin",
+          "Name": "Admin",
+          "PermissionsModifyAllData": true,
+          "PermissionsViewSetup": true,
+          "Profile": {
+            "Name": "Admin",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "Type": "Regular"
+        },
+        {
+          "Id": "0PSMAD000000002",
+          "IsOwnedByProfile": true,
+          "Label": "Admin",
+          "Name": "Admin",
+          "PermissionsModifyAllData": true,
+          "PermissionsViewSetup": true,
+          "Profile": {
+            "Name": "Admin",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "Type": "Regular"
+        },
+        {
+          "Id": "0PSMAD000000003",
+          "IsOwnedByProfile": true,
+          "Label": "Admin",
+          "Name": "Admin",
+          "PermissionsModifyAllData": true,
+          "PermissionsViewSetup": true,
+          "Profile": {
+            "Name": "Admin",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "Type": "Regular"
+        },
+        {
+          "Id": "0PSSTD000000001",
+          "IsOwnedByProfile": true,
+          "Label": "Standard",
+          "Name": "Standard",
+          "PermissionsModifyAllData": false,
+          "PermissionsViewSetup": true,
+          "Profile": {
+            "Name": "Standard",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eSTD000000001",
+          "Type": "Regular"
+        },
+        {
+          "Id": "0PSGUEST0000001",
+          "IsOwnedByProfile": true,
+          "Label": "Guest User",
+          "Name": "Guest_User",
+          "PermissionsModifyAllData": false,
+          "PermissionsViewSetup": false,
+          "Profile": {
+            "Name": "Guest User",
+            "UserType": "Guest"
+          },
+          "ProfileId": "00eGUEST0000001",
+          "Type": "Regular"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "profiles_metadata": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "custom": false,
+          "fullName": "Admin",
+          "loginHours": {},
+          "loginIpRanges": [
+            {
+              "endAddress": "198.51.100.20",
+              "startAddress": "198.51.100.8"
+            }
+          ],
+          "userLicense": "Salesforce"
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "public_documents": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Document",
+      "reason": null,
+      "records": [
+        {
+          "FolderId": "00l000000000001",
+          "Id": "015000000000001",
+          "Name": "Logo",
+          "Type": "png"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "remote_sites": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM RemoteProxy",
+      "reason": null,
+      "records": [
+        {
+          "Description": "Billing API",
+          "DisableProtocolSecurity": false,
+          "EndpointUrl": "https://billing.example.test",
+          "Id": "0rpHTTPS0000001",
+          "IsActive": true,
+          "SiteName": "Billing"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "saml_sso": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "fullName": "ExampleSSO",
+          "issuer": "https://idp.example.test",
+          "requestSignatureMethod": "RSA-SHA256",
+          "samlVersion": "SAML 2.0"
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "scanning_user": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM User",
+      "reason": null,
+      "records": [
+        {
+          "Email": "ada@example.test",
+          "Id": "005USER00000001",
+          "IsActive": true,
+          "Name": "Ada Example",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "UserType": "Standard",
+          "Username": "ada@example.test",
+          "has_manage_mfa_api": false,
+          "has_modify_all_data": true,
+          "has_view_setup": true,
+          "permission_set_ids": [
+            "0PSMAD000000001"
+          ]
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "security_settings": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "fullName": "Security",
+          "networkAccess": {
+            "ipRanges": [
+              {
+                "end": "203.0.113.20",
+                "start": "203.0.113.10"
+              }
+            ]
+          },
+          "passwordPolicies": {
+            "minimumPasswordLength": "12"
+          },
+          "sessionSettings": {
+            "enableCSRFOnGet": true,
+            "enableCSRFOnPost": true
+          }
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "setup_audit_trail": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM SetupAuditTrail",
+      "reason": null,
+      "records": [
+        {
+          "Action": "changedpassword",
+          "CreatedBy": {
+            "Username": "ada@example.test"
+          },
+          "CreatedById": "005USER00000001",
+          "CreatedDate": "2026-11-01T00:00:00Z",
+          "DelegateUser": null,
+          "Display": "Changed password policy",
+          "Id": "0At000000000001",
+          "Section": "Manage Users"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "setup_entity_access": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM SetupEntityAccess",
+      "reason": null,
+      "records": [
+        {
+          "ParentId": "0PSMAD000000001",
+          "SetupEntityId": "01pSAFE00000001",
+          "SetupEntityType": "ApexClass"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "sharing_models": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM EntityDefinition",
+      "reason": null,
+      "records": [
+        {
+          "ExternalSharingModel": "Private",
+          "InternalSharingModel": "Private",
+          "IsCustomizable": true,
+          "QualifiedApiName": "Account"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "sharing_rules": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "fullName": "Account.Team",
+          "sharingCriteriaRules": [
+            {
+              "accessLevel": "Read",
+              "booleanFilter": null,
+              "criteriaItems": [
+                {
+                  "field": "Name",
+                  "operation": "equals",
+                  "value": "Example"
+                }
+              ],
+              "description": "Internal read",
+              "fullName": "Team",
+              "label": "Team",
+              "sharedTo": {
+                "allInternalUsers": true
+              }
+            }
+          ],
+          "sharingGuestRules": [],
+          "sharingOwnerRules": []
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "sites": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Site",
+      "reason": null,
+      "records": [
+        {
+          "GuestUserId": "005GUEST0000001",
+          "Id": "0DM000000000001",
+          "MasterLabel": "Customer",
+          "Name": "Customer",
+          "SiteType": "ChatterNetwork",
+          "Status": "Active",
+          "Subdomain": "customer",
+          "UrlPathPrefix": "customer"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "trace_flags": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM TraceFlag",
+      "reason": null,
+      "records": [
+        {
+          "DebugLevelId": "7dl000000000001",
+          "ExpirationDate": "2026-11-02T00:00:00Z",
+          "Id": "7tf000000000001",
+          "LogType": "USER_DEBUG",
+          "StartDate": "2026-11-01T00:00:00Z",
+          "TracedEntityId": "005USER00000001"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "transaction_security_policies": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM TransactionSecurityPolicy",
+      "reason": null,
+      "records": [
+        {
+          "Action": "Block",
+          "DeveloperName": "BlockExport",
+          "Id": "0TP000000000001",
+          "State": "Enabled",
+          "Type": "ReportEvent"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "user_logins": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM UserLogin",
+      "reason": null,
+      "records": [
+        {
+          "IsFrozen": false,
+          "IsPasswordLocked": false,
+          "UserId": "005USER00000001"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "users": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM User",
+      "reason": null,
+      "records": [
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "ada@example.test",
+          "Id": "005USER00000001",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "ada",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "UserType": "Standard",
+          "Username": "ada@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "bea@example.test",
+          "Id": "005USER00000002",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "bea",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "UserType": "Standard",
+          "Username": "bea@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "cy@example.test",
+          "Id": "005USER00000003",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "cy",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eADMIN0000001",
+          "UserType": "Standard",
+          "Username": "cy@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "dee@example.test",
+          "Id": "005USER00000004",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "dee",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eSTD000000001",
+          "UserType": "Standard",
+          "Username": "dee@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "eli@example.test",
+          "Id": "005USER00000005",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "eli",
+          "Profile": {
+            "Name": "System Administrator",
+            "UserType": "Standard"
+          },
+          "ProfileId": "00eSTD000000001",
+          "UserType": "Standard",
+          "Username": "eli@example.test"
+        },
+        {
+          "CreatedDate": "2024-01-01T00:00:00Z",
+          "Email": "guest@example.test",
+          "Id": "005GUEST0000001",
+          "IsActive": true,
+          "LastLoginDate": "2026-11-20T10:00:00Z",
+          "Name": "guest",
+          "Profile": {
+            "Name": "Guest",
+            "UserType": "Guest"
+          },
+          "ProfileId": "00eGUEST0000001",
+          "UserType": "Guest",
+          "Username": "guest@example.test"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "visualforce_components": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexComponent",
+      "reason": null,
+      "records": [
+        {
+          "Id": "099000000000001",
+          "Markup": "<apex:component>box</apex:component>",
+          "Name": "Box"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "visualforce_pages": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexPage",
+      "reason": null,
+      "records": [
+        {
+          "ApiVersion": "62.0",
+          "Id": "066000000000001",
+          "Markup": "<apex:page>hello</apex:page>",
+          "Name": "Hello"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    }
+  },
+  "meta": {
+    "api_calls": 87,
+    "api_version": "62.0",
+    "collected_at": "2026-11-28T10:00:00Z",
+    "options": {
+      "include_source": true,
+      "redact_pii": false
+    },
+    "org": {
+      "edition": "Developer Edition",
+      "id": "00DFAKEORG001",
+      "instance": "NA1",
+      "is_sandbox": false,
+      "name": "Example Org",
+      "namespace": null
+    },
+    "scanning_user": {
+      "has_manage_mfa_api": false,
+      "has_modify_all_data": true,
+      "has_view_setup": true,
+      "id": "005USER00000001",
+      "profile": "System Administrator",
+      "username": "ada@example.test"
+    },
+    "tool_version": "0.1.0"
+  },
+  "schema_version": 1
+}
