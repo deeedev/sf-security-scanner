@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from tests.org_factory import COLLECTED_AT, USER_A, build_snapshot
 
 from sfsec.config import Config, RuleSettings, Suppression, Thresholds
 from sfsec.engine.context import RuleContext
@@ -17,6 +16,7 @@ from sfsec.engine.scoring import grade_for, score_report
 from sfsec.report.json_report import report_to_json
 from sfsec.rules import load_rules
 from sfsec.snapshot import DatasetSnapshot, OrgInfo, ScanningUserInfo, Snapshot, SnapshotMeta, SnapshotOptions
+from tests.org_factory import COLLECTED_AT, USER_A, build_snapshot
 
 WHEN = datetime(2026, 11, 28, 10, 0, tzinfo=timezone.utc)
 GENERATED = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
@@ -41,8 +41,108 @@ def test_per_rule_cap_limits_three_high_findings() -> None:
     findings = [_finding("PRIV-001", f"005USER0000000{index}", Severity.HIGH) for index in range(1, 4)]
     results = [RuleResult(rule_id="PRIV-001", status=Status.FAIL, findings=findings)]
     score = score_report(results, {"PRIV-001": 8}, {"PRIV-001": "Privileged Access"})
-    assert score.overall == 84
     assert score.by_category["Privileged Access"] == 84
+    assert score.overall == 69
+    assert score.grade == "D"
+
+
+def test_overall_is_the_mean_of_evaluated_categories() -> None:
+    lows = [_finding("PWD-005", f"005PWD000000{index:02d}", Severity.LOW) for index in range(10)]
+    results = [
+        RuleResult(rule_id="PWD-005", status=Status.FAIL, findings=lows),
+        RuleResult(rule_id="HC-001", status=Status.NOT_EVALUATED, reason="missing"),
+    ]
+    score = score_report(
+        results,
+        {"PWD-005": 5, "HC-001": 8},
+        {"PWD-005": "Password Policy", "HC-001": "Health Check"},
+    )
+    assert score.by_category == {"Health Check": 100, "Password Policy": 90}
+    assert score.overall == 90
+    assert score.grade == "A"
+
+
+def test_overall_rounds_half_to_even() -> None:
+    password = [_finding("PWD-005", f"005PWD0000000{index}", Severity.LOW) for index in range(10)]
+    session = [_finding("PWD-006", f"005SESS000000{index}", Severity.LOW) for index in range(9)]
+    results = [
+        RuleResult(rule_id="PWD-005", status=Status.FAIL, findings=password),
+        RuleResult(rule_id="PWD-006", status=Status.FAIL, findings=session),
+    ]
+    score = score_report(
+        results,
+        {"PWD-005": 5, "PWD-006": 5},
+        {"PWD-005": "Password Policy", "PWD-006": "Session Security"},
+    )
+    assert score.by_category == {"Password Policy": 90, "Session Security": 91}
+    assert score.overall == 90
+    assert score.grade == "A"
+
+
+def test_critical_and_high_caps_do_not_raise_a_lower_score() -> None:
+    critical = _finding("AUTH-002", "005USER000000001", Severity.CRITICAL)
+    high = _finding("PRIV-001", "005USER000000002", Severity.HIGH)
+    results = [
+        RuleResult(rule_id="AUTH-002", status=Status.FAIL, findings=[critical]),
+        RuleResult(rule_id="PRIV-001", status=Status.FAIL, findings=[high]),
+        RuleResult(rule_id="SESS-001", status=Status.PASS),
+    ]
+    capped = score_report(
+        results,
+        {"AUTH-002": 15, "PRIV-001": 8, "SESS-001": 3},
+        {"AUTH-002": "Authentication", "PRIV-001": "Privileged Access", "SESS-001": "Session Security"},
+    )
+    assert capped.by_category["Authentication"] == 85
+    assert capped.by_category["Privileged Access"] == 92
+    assert capped.overall == 49
+    assert capped.grade == "F"
+    high_only = score_report(
+        [results[1], results[2]],
+        {"PRIV-001": 8, "SESS-001": 3},
+        {"PRIV-001": "Privileged Access", "SESS-001": "Session Security"},
+    )
+    assert high_only.by_category["Privileged Access"] == 92
+    assert high_only.overall == 69
+    assert high_only.grade == "D"
+    wiped = []
+    weights = {}
+    categories = {}
+    for index in range(7):
+        rule_id = f"X-{index}"
+        findings = [_finding(rule_id, f"005X{index}{slot}", Severity.HIGH) for slot in range(2)]
+        wiped.append(RuleResult(rule_id=rule_id, status=Status.FAIL, findings=findings))
+        weights[rule_id] = 8
+        categories[rule_id] = "Privileged Access"
+    floor = score_report(wiped, weights, categories)
+    assert floor.by_category["Privileged Access"] == 0
+    assert floor.overall == 0
+    assert floor.grade == "F"
+
+
+def test_suppressed_critical_does_not_cap_or_deduct() -> None:
+    critical = _finding("AUTH-002", "005USER000000001", Severity.CRITICAL)
+    critical.suppressed = True
+    medium = _finding("PRIV-009", "005USER000000002", Severity.MEDIUM)
+    results = [
+        RuleResult(rule_id="AUTH-002", status=Status.FAIL, findings=[critical]),
+        RuleResult(rule_id="PRIV-009", status=Status.FAIL, findings=[medium]),
+    ]
+    score = score_report(
+        results,
+        {"AUTH-002": 15, "PRIV-009": 3},
+        {"AUTH-002": "Authentication", "PRIV-009": "Privileged Access"},
+    )
+    assert score.by_category == {"Authentication": 100, "Privileged Access": 97}
+    assert score.overall == 98
+    assert score.grade == "A"
+
+
+def test_no_evaluated_category_scores_100() -> None:
+    results = [RuleResult(rule_id="HC-001", status=Status.NOT_EVALUATED, reason="missing")]
+    score = score_report(results, {"HC-001": 8}, {"HC-001": "Health Check"})
+    assert score.overall == 100
+    assert score.grade == "A"
+    assert score.by_category == {"Health Check": 100}
 
 
 def test_registry_lists_the_full_catalogue() -> None:

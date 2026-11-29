@@ -92,11 +92,14 @@ permission-set assignment names it. Guest profiles also count when any active
 guest user or active site exists. Rules that judge a permission set or profile
 skip one that nobody holds. `docs/DECISIONS.md` lists which rules do that.
 
-Scoring starts at 100 and deducts unsuppressed `FAIL` findings, capped per
-rule at twice that rule's weight, floored at 0. Grades are A/B/C/D/F at
-90/80/70/60. Coverage is evaluated rules over applicable rules. Disabled
-rules and Health Check fallbacks that did not run are left out of the
-denominator. Coverage below 70% adds a warning.
+Each category score starts at 100 and deducts unsuppressed `FAIL` findings,
+capped per rule at twice that rule's weight, floored at 0. The overall score
+is the rounded mean of categories that have at least one PASS or FAIL rule,
+then capped: an unsuppressed critical finding limits it to 49, and otherwise
+an unsuppressed high finding limits it to 69. Grades are A/B/C/D/F at
+90/80/70/60, taken from that capped overall score. Coverage is evaluated
+rules over applicable rules. Disabled rules and Health Check fallbacks that
+did not run are left out of the denominator. Coverage below 70% adds a warning.
 
 Suppressions match a rule, or a rule plus an entity id. `expires` is
 inclusive. Expired entries are ignored and warned. Suppressed findings do

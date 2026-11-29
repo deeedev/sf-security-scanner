@@ -530,6 +530,25 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   Data, which the rule skips so PRIV-003 can report it. The medium findings
   are other permission sets on the configured sensitive objects.
 
+## Review fixes — overall score
+
+Category scores are unchanged: start at 100, deduct unsuppressed FAIL findings,
+cap each rule at twice its weight, floor at 0. The overall score is no longer
+that sum across every category. It is `round` of the mean of category scores
+for categories with at least one `PASS` or `FAIL` rule. `NOT_EVALUATED` and
+`ERROR` do not put a category into the mean. A category that also has an
+evaluated rule still contributes its category score, including the 100 from
+rules that did not deduct. When no category was evaluated, the overall score
+is 100.
+
+`round` is Python's half-to-even rule. 90.5 becomes 90. 99.5 becomes 100.
+
+After the mean, an unsuppressed critical finding limits the overall score to
+49, otherwise an unsuppressed high finding limits it to 69. The cap does not
+raise a lower score. Suppressed findings do not deduct and do not cap. The
+grade is taken from the capped overall score. A single high finding therefore
+cannot grade above D, and a critical finding cannot grade above F.
+
 ## Review fixes — active assignees
 
 A permission set or profile that no active user holds cannot expose the org.

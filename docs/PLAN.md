@@ -331,13 +331,21 @@ Config is validated with pydantic; unknown keys are an error with a helpful mess
 
 ### 6.4 Scoring (`scoring.py`, deterministic)
 
-- Start at 100. For each FAIL finding not suppressed: deduct severity weight. Per-rule
-  deduction is capped at 2x that rule's weight (so 500 inactive users do not zero the
-  score). Total floored at 0. Round to integer.
-- Grade: A >= 90, B >= 80, C >= 70, D >= 60, else F.
-- Category scores use the same formula restricted to that category.
-- `NOT_EVALUATED` rules do not change the score, but `coverage = evaluated / total
-  applicable` is shown next to the score. Low coverage (<70%) prints a warning.
+- Category score: start at 100. For each unsuppressed FAIL finding in that category,
+  deduct the finding's severity weight. Per-rule deduction is capped at 2x that
+  rule's weight (so 500 inactive users do not zero the category). Floor at 0.
+  Round to an integer. `NOT_EVALUATED` and `ERROR` rules do not deduct.
+- Overall score: round the arithmetic mean of category scores for categories with
+  at least one evaluated rule (`PASS` or `FAIL`). A category whose rules are all
+  `NOT_EVALUATED` or `ERROR` stays in `by_category` but is left out of the mean.
+  When no category was evaluated, the overall score is 100. Python's half-to-even
+  `round` is the rounding rule.
+- Caps, applied after the mean, and only downward: any unsuppressed critical
+  finding sets the overall score to at most 49; otherwise any unsuppressed high
+  finding sets it to at most 69. Suppressed findings do not cap the score.
+- Grade, from the capped overall score: A >= 90, B >= 80, C >= 70, D >= 60, else F.
+- `coverage = evaluated / total applicable` is shown next to the score. Low
+  coverage (<70%) prints a warning.
 
 ### 6.5 Baseline / diff (`baseline.py`)
 

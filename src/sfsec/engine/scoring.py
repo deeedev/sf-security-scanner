@@ -1,4 +1,4 @@
-"""Deterministic scoring. Per-rule deductions are capped at twice that rule's weight."""
+"""Deterministic scoring. Category deductions are capped per rule; overall is their mean."""
 
 from __future__ import annotations
 
@@ -22,8 +22,19 @@ def score_report(
     rule_weights: dict[str, int],
     categories: dict[str, str],
 ) -> Score:
-    """Score unsuppressed FAIL findings. NOT_EVALUATED and suppressed findings deduct nothing."""
+    """Mean of evaluated category scores, then capped by unsuppressed severity.
+
+    A category score starts at 100 and deducts unsuppressed FAIL findings,
+    capped per rule at twice that rule's weight. The overall score is the
+    rounded mean of categories that have at least one PASS or FAIL rule.
+    An unsuppressed critical finding then limits it to 49, otherwise an
+    unsuppressed high finding limits it to 69. The cap does not raise a
+    score that is already lower. When nothing was evaluated, the overall
+    score is 100.
+    """
     by_rule: dict[str, list[Finding]] = defaultdict(list)
+    has_critical = False
+    has_high = False
     for result in results:
         if result.status != Status.FAIL:
             continue
@@ -31,18 +42,33 @@ def score_report(
             if finding.suppressed:
                 continue
             by_rule[result.rule_id].append(finding)
-    penalty = 0
+            if finding.severity == Severity.CRITICAL:
+                has_critical = True
+            elif finding.severity == Severity.HIGH:
+                has_high = True
     category_penalty: dict[str, int] = defaultdict(int)
     for rule_id, findings in by_rule.items():
         weight = rule_weights.get(rule_id, 0)
-        deduction = _capped(findings, weight)
-        penalty += deduction
         category = categories.get(rule_id, "")
         if category:
-            category_penalty[category] += deduction
-    overall = max(0, round(100 - penalty))
+            category_penalty[category] += _capped(findings, weight)
     present = {categories[result.rule_id] for result in results if result.rule_id in categories}
     by_category = {category: max(0, round(100 - category_penalty.get(category, 0))) for category in sorted(present)}
+    evaluated = {
+        categories[result.rule_id]
+        for result in results
+        if result.status in {Status.PASS, Status.FAIL} and result.rule_id in categories
+    }
+    if evaluated:
+        mean = sum(by_category[name] for name in evaluated) / len(evaluated)
+        overall = round(mean)
+    else:
+        overall = 100
+    if has_critical:
+        overall = min(overall, 49)
+    elif has_high:
+        overall = min(overall, 69)
+    overall = max(0, overall)
     return Score(
         overall=overall,
         grade=grade_for(overall),

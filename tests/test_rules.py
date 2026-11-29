@@ -6,8 +6,6 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from tests.org_factory import build_snapshot, write_fixtures
-
 from sfsec.analyzers.apex import sharing_kind
 from sfsec.analyzers.source_cleaner import clean_source
 from sfsec.config import Config
@@ -15,6 +13,7 @@ from sfsec.engine.models import Status
 from sfsec.engine.runner import analyze
 from sfsec.report.json_report import report_to_json
 from sfsec.snapshot import load_snapshot
+from tests.org_factory import build_snapshot, write_fixtures
 
 ROOT = Path(__file__).parent / "fixtures" / "snapshots"
 WHEN = datetime(2026, 11, 28, 10, 0, tzinfo=timezone.utc)
@@ -40,8 +39,9 @@ def test_insecure_org_fails_rules_health_check_does_not_cover() -> None:
     skipped = {result.rule_id for result in report.results if result.status == Status.NOT_EVALUATED}
     assert failed
     assert skipped
-    assert report.score.overall == 0
+    assert report.score.overall == 49
     assert report.score.grade == "F"
+    assert max(report.score.by_category.values()) > report.score.overall
     text = report_to_json(report)
     assert RAW_SECRET not in text
     assert RAW_PASSWORD not in text
@@ -74,7 +74,8 @@ def test_low_privilege_degrades() -> None:
     assert by_id["SESS-001"].status == Status.FAIL
     assert by_id["PWD-001"].status == Status.FAIL
     assert by_id["SESS-001"].reason != "covered by Salesforce Health Check (HC-002/HC-003)"
-    assert report.score.overall < 100
+    assert report.score.overall == 69
+    assert report.score.grade == "D"
 
 
 def test_comments_do_not_count_as_sharing_keywords() -> None:

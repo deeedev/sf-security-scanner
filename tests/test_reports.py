@@ -357,7 +357,7 @@ def test_console_mentions_diff_and_unknown_org_type() -> None:
     assert "PRIV-001" in text
     quiet = io.StringIO()
     render_console(sample_report(), quiet=True, stream=quiet)
-    assert quiet.getvalue().strip().startswith("score=70 grade=C")
+    assert quiet.getvalue().strip().startswith("score=49 grade=F")
     unknown = io.StringIO()
     render_console(empty_report(sandbox=None), stream=unknown)
     assert "unknown" in unknown.getvalue()

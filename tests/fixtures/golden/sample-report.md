@@ -4,7 +4,7 @@
 | --- | --- |
 | Org | Example Org |
 | Edition | Developer Edition (sandbox) |
-| Score | 70 (C) |
+| Score | 49 (F) |
 | Coverage | 50% |
 | Generated | 2026-11-28T12:00:00Z |
 | Collected | 2026-11-28T10:00:00Z |

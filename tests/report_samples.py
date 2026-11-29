@@ -143,8 +143,8 @@ def sample_report() -> Report:
             scanning_profile="System | Administrator",
         ),
         score=Score(
-            overall=70,
-            grade="C",
+            overall=49,
+            grade="F",
             by_category={"Custom Code": 80, "Privileged Access": 40},
             coverage=0.5,
         ),
