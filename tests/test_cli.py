@@ -187,6 +187,7 @@ def test_collect_and_doctor_use_the_mock(tmp_path: Path, monkeypatch: pytest.Mon
                 "collect",
                 "--instance-url",
                 INSTANCE,
+                "--allow-custom-host",
                 "--out",
                 str(destination),
                 "--api-version",
@@ -200,7 +201,9 @@ def test_collect_and_doctor_use_the_mock(tmp_path: Path, monkeypatch: pytest.Mon
     assert payload["schema_version"] == 1
     with respx.mock(assert_all_called=False) as router:
         router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
-        doctor = RUNNER.invoke(cli, ["doctor", "--instance-url", INSTANCE, "--api-version", "62.0"])
+        doctor = RUNNER.invoke(
+            cli, ["doctor", "--instance-url", INSTANCE, "--allow-custom-host", "--api-version", "62.0"]
+        )
     assert doctor.exit_code == 0, doctor.output
     assert "Connected:" in doctor.output
     refused = RUNNER.invoke(cli, ["doctor"])
@@ -215,7 +218,7 @@ def test_collect_strict_exits_3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
         result = RUNNER.invoke(
             cli,
-            ["collect", "--instance-url", INSTANCE, "--out", str(destination), "--strict"],
+            ["collect", "--instance-url", INSTANCE, "--allow-custom-host", "--out", str(destination), "--strict"],
         )
     assert result.exit_code == 3
 
@@ -237,7 +240,7 @@ def test_auth_token_never_printed(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with respx.mock(assert_all_called=False) as router:
         router.route(url__startswith=INSTANCE).mock(side_effect=boom)
-        result = RUNNER.invoke(cli, ["--debug", "doctor", "--instance-url", INSTANCE])
+        result = RUNNER.invoke(cli, ["--debug", "doctor", "--instance-url", INSTANCE, "--allow-custom-host"])
     assert result.exit_code == 2
     assert token not in result.output
     assert token not in result.stderr
@@ -263,6 +266,9 @@ _SCAN_FLAGS = (
     "--skip",
     "--max-records",
     "--force",
+    "--strict",
+    "--overwrite",
+    "--allow-custom-host",
 )
 
 
@@ -378,6 +384,7 @@ def test_scan_collects_and_writes_reports(tmp_path: Path, monkeypatch: pytest.Mo
                 "scan",
                 "--instance-url",
                 INSTANCE,
+                "--allow-custom-host",
                 "--api-version",
                 "62.0",
                 "--concurrency",
@@ -413,20 +420,33 @@ def test_scan_collects_and_writes_reports(tmp_path: Path, monkeypatch: pytest.Mo
     assert bare.exit_code == 2
     rejected = RUNNER.invoke(
         cli,
-        ["scan", "--instance-url", INSTANCE, "--out", str(tmp_path / "report.json"), "--format", "json"],
+        [
+            "scan",
+            "--instance-url",
+            INSTANCE,
+            "--allow-custom-host",
+            "--out",
+            str(tmp_path / "report.json"),
+            "--format",
+            "json",
+        ],
     )
     assert rejected.exit_code == 2
     limits = RUNNER.invoke(
-        cli, ["scan", "--instance-url", INSTANCE, "--concurrency", "0", "--out", str(tmp_path / "x")]
+        cli,
+        ["scan", "--instance-url", INSTANCE, "--allow-custom-host", "--concurrency", "0", "--out", str(tmp_path / "x")],
     )
     assert limits.exit_code == 2
     records = RUNNER.invoke(
-        cli, ["scan", "--instance-url", INSTANCE, "--max-records", "0", "--out", str(tmp_path / "y")]
+        cli,
+        ["scan", "--instance-url", INSTANCE, "--allow-custom-host", "--max-records", "0", "--out", str(tmp_path / "y")],
     )
     assert records.exit_code == 2
     blocking = tmp_path / "not-a-directory"
     blocking.write_text("x", encoding="utf-8")
-    occupied = RUNNER.invoke(cli, ["scan", "--instance-url", INSTANCE, "--out", str(blocking), "--format", "json"])
+    occupied = RUNNER.invoke(
+        cli, ["scan", "--instance-url", INSTANCE, "--allow-custom-host", "--out", str(blocking), "--format", "json"]
+    )
     assert occupied.exit_code == 2
 
 
@@ -437,6 +457,7 @@ def test_scan_default_fail_on_is_high(tmp_path: Path, monkeypatch: pytest.Monkey
         "scan",
         "--instance-url",
         INSTANCE,
+        "--allow-custom-host",
         "--format",
         "console",
         "--only",
@@ -461,7 +482,7 @@ def test_scan_default_directory_and_no_snapshot(tmp_path: Path, monkeypatch: pyt
         router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
         saved = RUNNER.invoke(
             cli,
-            ["scan", "--instance-url", INSTANCE, "--format", "json", "--only", "HC-001"],
+            ["scan", "--instance-url", INSTANCE, "--allow-custom-host", "--format", "json", "--only", "HC-001"],
         )
     assert saved.exit_code in {0, 1}, saved.output
     created = list(tmp_path.glob("sfsec-report-00DFAKEORG001-*"))
@@ -477,6 +498,7 @@ def test_scan_default_directory_and_no_snapshot(tmp_path: Path, monkeypatch: pyt
                 "scan",
                 "--instance-url",
                 INSTANCE,
+                "--allow-custom-host",
                 "--format",
                 "json",
                 "--no-save-snapshot",
@@ -522,6 +544,7 @@ def test_subcommand_quiet_and_debug_match_the_global_flags(tmp_path: Path, monke
                 "--quiet",
                 "--instance-url",
                 INSTANCE,
+                "--allow-custom-host",
                 "--format",
                 "console",
                 "--only",

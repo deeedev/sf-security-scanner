@@ -8,10 +8,13 @@ URL, so the access token never leaves that host.
 
 from __future__ import annotations
 
+import os
 import random
 import re
+import ssl
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
@@ -21,6 +24,7 @@ import httpx
 from sfsec.auth import Credentials
 from sfsec.client.metadata_soap import (
     ALLOWED_SOAP_OPERATIONS,
+    MAX_XML_BYTES,
     build_envelope,
     describe_metadata_body,
     list_metadata_body,
@@ -30,7 +34,7 @@ from sfsec.client.metadata_soap import (
     read_records,
     soap_operation,
 )
-from sfsec.errors import DailyApiLimitExceeded, ReadOnlyViolation, SalesforceApiError
+from sfsec.errors import ConfigError, DailyApiLimitExceeded, ReadOnlyViolation, SalesforceApiError
 from sfsec.logging import get_logger
 from sfsec.scrub import scrub_text
 
@@ -49,6 +53,15 @@ SELECT_RE = re.compile(r"select\b", re.IGNORECASE)
 RETRY_STATUS = frozenset({429, 502, 503, 504})
 DESCRIBE_NONE_CODES = frozenset({"NOT_FOUND", "INVALID_TYPE", "INVALID_FIELD", "NOT_FOUND_IN_DESCRIBE"})
 READ_CHUNK = 10
+
+
+@dataclass
+class MetadataReadResult:
+    """Records from readMetadata plus the full names whose chunk failed."""
+
+    records: list[dict[str, Any]]
+    failed_names: list[str]
+    error: SalesforceApiError | None = None
 
 
 class QueryResult:
@@ -82,6 +95,8 @@ class SalesforceClient:
         self.api_calls = 0
         self.daily_limit_exhausted = False
         self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
+        self._verify = tls_context()
         self._describe_cache: dict[tuple[bool, str], tuple[dict[str, Any] | None, str | None]] = {}
         self._metadata_describe: dict[str, Any] | None = None
         # Reject a non-https instance before the bearer token is attached to a client.
@@ -96,6 +111,8 @@ class SalesforceClient:
             },
             "timeout": timeout,
             "follow_redirects": False,
+            "verify": self._verify,  # ssl.SSLContext; never False
+            "trust_env": True,
         }
         if transport is not None:
             kwargs["transport"] = transport
@@ -205,13 +222,27 @@ class SalesforceClient:
         return list_records(body)
 
     def metadata_read(self, metadata_type: str, full_names: list[str]) -> list[dict[str, Any]]:
-        """readMetadata in chunks of 10, which is the API limit."""
+        """readMetadata in chunks of 10. Raises when every chunk fails."""
+        detailed = self.metadata_read_detailed(metadata_type, full_names)
+        if detailed.error is not None and not detailed.records:
+            raise detailed.error
+        return detailed.records
+
+    def metadata_read_detailed(self, metadata_type: str, full_names: list[str]) -> MetadataReadResult:
+        """readMetadata per chunk. One failed chunk does not drop the chunks that succeeded."""
         records: list[dict[str, Any]] = []
+        failed: list[str] = []
+        error: SalesforceApiError | None = None
         for start in range(0, len(full_names), READ_CHUNK):
             chunk = full_names[start : start + READ_CHUNK]
-            body = self._soap("readMetadata", read_metadata_body(metadata_type, chunk))
+            try:
+                body = self._soap("readMetadata", read_metadata_body(metadata_type, chunk))
+            except SalesforceApiError as exc:
+                failed.extend(chunk)
+                error = exc
+                continue
             records.extend(read_records(body))
-        return records
+        return MetadataReadResult(records=records, failed_names=failed, error=error)
 
     def describe_metadata(self) -> dict[str, Any]:
         """describeMetadata, cached for the run. Used by doctor, not by data queries."""
@@ -265,6 +296,8 @@ class SalesforceClient:
             content=content,
             headers={"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": '""'},
         )
+        if len(response.content) > MAX_XML_BYTES:
+            raise SalesforceApiError(500, "SOAP_PARSE", "metadata response exceeds the 8 MiB size cap")
         return parse_soap_response(response.content)
 
     def _request(
@@ -299,7 +332,7 @@ class SalesforceClient:
             logger.debug("salesforce %s %s -> %s", method.upper(), _path_only(path), response.status_code)
             if response.status_code == 401 and not _auth_retry:
                 previous = self.credentials.reveal_token()
-                self._refresh_token()
+                self._refresh_token(previous)
                 updated = content
                 current = self.credentials.reveal_token()
                 if updated and previous and previous != current:
@@ -362,16 +395,20 @@ class SalesforceClient:
         if _url_origin(target) != self._origin:
             raise ReadOnlyViolation("request URL host does not match the instance URL")
 
-    def _refresh_token(self) -> None:
-        if self._refresh is None:
-            raise SalesforceApiError(401, "INVALID_SESSION_ID", "session expired")
-        try:
-            refreshed = self._refresh(self.credentials)
-        except Exception as exc:
-            raise SalesforceApiError(401, "INVALID_SESSION_ID", self._scrub(str(exc))) from exc
-        self.credentials = refreshed
-        self._http.headers["Authorization"] = f"Bearer {refreshed.reveal_token()}"
-        logger.debug("refreshed salesforce session after HTTP 401")
+    def _refresh_token(self, failed_token: str) -> None:
+        """Refresh at most once. Other workers blocked on the lock reuse the new token."""
+        with self._refresh_lock:
+            if self.credentials.reveal_token() != failed_token:
+                return
+            if self._refresh is None:
+                raise SalesforceApiError(401, "INVALID_SESSION_ID", "session expired")
+            try:
+                refreshed = self._refresh(self.credentials)
+            except Exception as exc:
+                raise SalesforceApiError(401, "INVALID_SESSION_ID", self._scrub(str(exc))) from exc
+            self.credentials = refreshed
+            self._http.headers["Authorization"] = f"Bearer {refreshed.reveal_token()}"
+            logger.debug("refreshed salesforce session after HTTP 401")
 
     def _backoff(self, attempt: int) -> float:
         base = min(8.0, 0.5 * (2**attempt))
@@ -512,6 +549,27 @@ def _path_only(path: str) -> str:
     if path.startswith("http://") or path.startswith("https://"):
         return urlsplit(path).path
     return path.split("?", 1)[0]
+
+
+def tls_context(env: Mapping[str, str] | None = None) -> ssl.SSLContext:
+    """Certificate verification is always on.
+
+    ``SSL_CERT_FILE`` then ``REQUESTS_CA_BUNDLE`` select a corporate CA bundle.
+    There is no switch to disable verification. Proxy variables are honoured
+    because the HTTP client is constructed with ``trust_env=True``.
+    """
+    source = env if env is not None else os.environ
+    bundle = source.get("SSL_CERT_FILE", "").strip() or source.get("REQUESTS_CA_BUNDLE", "").strip()
+    if bundle:
+        if not os.path.isfile(bundle):
+            raise ConfigError(f"CA bundle {bundle} does not exist")
+        return ssl.create_default_context(cafile=bundle)
+    return ssl.create_default_context()
+
+
+def tls_verify(env: Mapping[str, str] | None = None) -> ssl.SSLContext:
+    """Backward-compatible name for the always-on TLS context."""
+    return tls_context(env)
 
 
 def _default_sleep(seconds: float) -> None:

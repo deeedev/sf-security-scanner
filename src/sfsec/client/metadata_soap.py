@@ -1,12 +1,16 @@
-"""SOAP metadata XML. ElementTree only. List-shaped children stay lists."""
+"""SOAP metadata XML. Responses are parsed with defusedxml. List-shaped children stay lists."""
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from typing import Any
 from xml.sax.saxutils import escape
 
+import defusedxml.ElementTree as ET
+
 from sfsec.errors import SalesforceApiError
+
+# Metadata reads are chunked. A single response larger than this is refused before parse.
+MAX_XML_BYTES = 8 * 1024 * 1024
 
 SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 METADATA_NS = "http://soap.sforce.com/2006/04/metadata"
@@ -51,8 +55,8 @@ def soap_operation(body: bytes | None) -> str | None:
     if not body:
         return None
     try:
-        root = ET.fromstring(body)
-    except ET.ParseError:
+        root = _parse_xml(body)
+    except SalesforceApiError:
         return None
     bodies = [element for element in root.iter() if local_name(element.tag) == "Body"]
     if len(bodies) != 1:
@@ -112,10 +116,7 @@ def parse_soap_response(payload: bytes) -> dict[str, Any]:
     SOAP faults become SalesforceApiError. The returned dict is the operation body,
     for example {"result": {...}}.
     """
-    try:
-        root = ET.fromstring(payload)
-    except ET.ParseError as exc:
-        raise SalesforceApiError(500, "SOAP_PARSE", "metadata response was not valid XML") from exc
+    root = _parse_xml(payload)
     body = None
     for element in root.iter():
         if local_name(element.tag) == "Body":
@@ -134,7 +135,7 @@ def parse_soap_response(payload: bytes) -> dict[str, Any]:
     raise SalesforceApiError(500, "SOAP_PARSE", "metadata response body is empty")
 
 
-def element_to_data(element: ET.Element) -> Any:
+def element_to_data(element: Any) -> Any:
     """Convert an element to dicts, lists, bools, or strings.
 
     Empty elements become True so `<guestUser/>` is visible as a present flag.
@@ -213,7 +214,24 @@ def metadata_type_names(data: dict[str, Any]) -> set[str]:
     return names
 
 
-def _fault_parts(fault: ET.Element) -> tuple[str, str]:
+def _parse_xml(payload: bytes) -> Any:
+    """Parse XML after rejecting oversized bodies and DTD declarations.
+
+    defusedxml also refuses entity expansion. The explicit DOCTYPE check runs
+    first so the error does not depend on the library's exception type.
+    """
+    if len(payload) > MAX_XML_BYTES:
+        raise SalesforceApiError(500, "SOAP_PARSE", "metadata response exceeds the 8 MiB size cap")
+    lowered = payload.lower()
+    if b"<!doctype" in lowered or b"<!entity" in lowered:
+        raise SalesforceApiError(500, "SOAP_PARSE", "metadata response contains a DOCTYPE or ENTITY declaration")
+    try:
+        return ET.fromstring(payload)
+    except Exception as exc:
+        raise SalesforceApiError(500, "SOAP_PARSE", "metadata response was not valid XML") from exc
+
+
+def _fault_parts(fault: Any) -> tuple[str, str]:
     code = ""
     message = ""
     for child in list(fault):

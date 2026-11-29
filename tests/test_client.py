@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import random
+import ssl
+import threading
+import time
 from pathlib import Path
 
 import httpx
@@ -11,9 +14,9 @@ import respx
 from pydantic import SecretStr
 
 from sfsec.auth import Credentials
-from sfsec.client.http import SalesforceClient, negotiate_api_version
-from sfsec.client.metadata_soap import parse_soap_response, read_records, soap_operation
-from sfsec.errors import DailyApiLimitExceeded, ReadOnlyViolation, SalesforceApiError
+from sfsec.client.http import SalesforceClient, negotiate_api_version, tls_context
+from sfsec.client.metadata_soap import MAX_XML_BYTES, parse_soap_response, read_records, soap_operation
+from sfsec.errors import ConfigError, DailyApiLimitExceeded, ReadOnlyViolation, SalesforceApiError
 from tests.conftest import make_credentials, session_token
 
 FIXTURES = Path(__file__).parent / "fixtures" / "http"
@@ -446,3 +449,68 @@ def test_connection_error_retries() -> None:
         assert client.query("SELECT Id FROM Account") == []
         client.close()
     assert calls["n"] == 2
+
+
+def test_soap_rejects_doctype_and_oversized_bodies() -> None:
+    bomb = b"""<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY x "y">]><foo>&x;</foo>"""
+    with pytest.raises(SalesforceApiError, match="DOCTYPE"):
+        parse_soap_response(bomb)
+    huge = b"<a>" + b"x" * (MAX_XML_BYTES + 1) + b"</a>"
+    with pytest.raises(SalesforceApiError, match="size cap"):
+        parse_soap_response(huge)
+
+
+def test_concurrent_401_refreshes_once() -> None:
+    token = session_token()
+    refreshed = token.replace("runtime", "rotated")
+    calls = {"refresh": 0}
+
+    def refresh(current: Credentials) -> Credentials:
+        calls["refresh"] += 1
+        time.sleep(0.05)
+        return make_credentials(token=refreshed, user_id=current.user_id, username=current.username)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth = request.headers.get("authorization", "")
+        if auth == f"Bearer {token}":
+            return httpx.Response(401, json=[{"message": "expired", "errorCode": "INVALID_SESSION_ID"}])
+        return httpx.Response(200, json={"records": [], "done": True, "totalSize": 0})
+
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__regex=r"https://example\.test/.*").mock(side_effect=handler)
+        client = _client(make_credentials(token=token), refresh=refresh)
+        errors: list[BaseException] = []
+
+        def worker() -> None:
+            try:
+                client.query("SELECT Id FROM Account")
+            except BaseException as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        client.close()
+    assert errors == []
+    assert calls["refresh"] == 1
+
+
+def test_tls_verify_stays_on_and_honours_ca_bundles(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    context = tls_context({})
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    missing = tmp_path / "missing.pem"
+    with pytest.raises(ConfigError, match="does not exist"):
+        tls_context({"REQUESTS_CA_BUNDLE": str(missing)})
+    # A readable bundle is accepted. The file does not need to be a real CA for the constructor.
+    bundle = tmp_path / "ca.pem"
+    bundle.write_text("not a certificate\n", encoding="utf-8")
+    with pytest.raises(ssl.SSLError):
+        tls_context({"SSL_CERT_FILE": str(bundle)})
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
+    client = _client()
+    assert isinstance(client._verify, ssl.SSLContext)
+    assert client._verify.verify_mode == ssl.CERT_REQUIRED
+    client.close()

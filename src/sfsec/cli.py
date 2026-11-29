@@ -28,7 +28,7 @@ from sfsec.errors import (
     SalesforceApiError,
     SnapshotError,
 )
-from sfsec.logging import configure_logging
+from sfsec.logging import configure_logging, install_safe_traceback
 from sfsec.report.console import render_console
 from sfsec.report.csv_report import report_to_csv
 from sfsec.report.diff_report import diff_to_json, render_diff_console
@@ -38,7 +38,7 @@ from sfsec.report.markdown_report import report_to_markdown
 from sfsec.report.sarif_report import report_to_sarif
 from sfsec.rules import load_rules
 from sfsec.rules.catalogue import render_rules_markdown
-from sfsec.snapshot import Snapshot, load_snapshot, write_private_text, write_snapshot
+from sfsec.snapshot import Snapshot, load_snapshot, prepare_output_dir, write_private_text, write_snapshot
 from sfsec.version import __version__
 
 _EXTENSIONS = {"json": ".json", "html": ".html", "sarif": ".sarif", "csv": ".csv", "md": ".md"}
@@ -68,6 +68,9 @@ def _guard(fn: F) -> F:
         except (AuthError, ConfigError, SnapshotError, CollectionError, SalesforceApiError) as exc:
             click.echo(f"error: {exc}", err=True)
             raise SystemExit(2) from exc
+        except KeyboardInterrupt:
+            click.echo("error: interrupted", err=True)
+            raise SystemExit(130) from None
 
     return wrapper  # type: ignore[return-value]
 
@@ -106,6 +109,7 @@ def _verbosity(fn: F) -> F:
 
 def main() -> None:
     """Console-script entry. Click usage errors print Click's message and exit 2."""
+    install_safe_traceback()
     try:
         cli(standalone_mode=False)
     except click.ClickException as exc:
@@ -114,6 +118,9 @@ def main() -> None:
     except (AuthError, ConfigError, SnapshotError, CollectionError, SalesforceApiError) as exc:
         click.echo(f"error: {exc}", err=True)
         raise SystemExit(2) from exc
+    except KeyboardInterrupt:
+        click.echo("error: interrupted", err=True)
+        raise SystemExit(130) from None
 
 
 @click.group()
@@ -161,6 +168,13 @@ def version_command() -> None:
 @click.option("--skip", multiple=True, help="Rule id or category to skip. Repeatable.")
 @click.option("--max-records", default=50000, show_default=True, type=int)
 @click.option("--force", is_flag=True, help="Collect even when daily API requests remaining are under 500.")
+@click.option("--strict", is_flag=True, help="Exit 3 when any dataset ends in error.")
+@click.option("--overwrite", is_flag=True, help="Write into an existing non-empty output directory.")
+@click.option(
+    "--allow-custom-host",
+    is_flag=True,
+    help="Allow an instance URL whose host is not a Salesforce domain.",
+)
 @click.pass_context
 @_guard
 def scan_command(
@@ -183,6 +197,9 @@ def scan_command(
     skip: tuple[str, ...],
     max_records: int,
     force: bool,
+    strict: bool,
+    overwrite: bool,
+    allow_custom_host: bool,
 ) -> None:
     """Collect a snapshot and analyse it. Writes reports under --out."""
     chosen = _parse_formats(formats)
@@ -198,6 +215,7 @@ def scan_command(
             "instance_url": instance_url,
             "access_token_stdin": access_token_stdin,
             "api_version": api_version,
+            "allow_custom_host": allow_custom_host,
         }
     )
     try:
@@ -213,6 +231,7 @@ def scan_command(
     finally:
         client.close()
     destination = Path(out_path) if out_path is not None else _default_report_dir(snapshot)
+    prepare_output_dir(destination, overwrite=overwrite)
     if save_snapshot:
         write_snapshot(destination / "snapshot.json", snapshot)
     previous = load_report(baseline) if baseline else None
@@ -234,6 +253,8 @@ def scan_command(
         config=config,
         fail_on=fail_on,
         fail_on_new=fail_on_new,
+        strict=strict,
+        snapshot=snapshot,
     )
 
 
@@ -250,6 +271,11 @@ def scan_command(
 @click.option("--no-source", is_flag=True, help="Skip Apex, Visualforce, Aura, and LWC bodies.")
 @click.option("--redact-pii", is_flag=True, help="Replace usernames, emails, names, and IP addresses.")
 @click.option("--strict", is_flag=True, help="Exit 3 when any dataset ends in error.")
+@click.option(
+    "--allow-custom-host",
+    is_flag=True,
+    help="Allow an instance URL whose host is not a Salesforce domain.",
+)
 @click.pass_context
 @_guard
 def collect_command(ctx: click.Context, **options: Any) -> None:
@@ -290,6 +316,14 @@ def collect_command(ctx: click.Context, **options: Any) -> None:
 @click.option("--fail-on-new", is_flag=True, help="Fail only findings that are new versus --baseline.")
 @click.option("--only", multiple=True, help="Rule id or category to run. Repeatable.")
 @click.option("--skip", multiple=True, help="Rule id or category to skip. Repeatable.")
+@click.option("--overwrite", is_flag=True, help="Write into an existing non-empty output directory.")
+@click.option(
+    "--max-snapshot-bytes",
+    default=64 * 1024 * 1024,
+    show_default=True,
+    type=int,
+    help="Refuse a snapshot larger than this many bytes.",
+)
 @click.pass_context
 @_guard
 def analyze_command(ctx: click.Context, **options: Any) -> None:
@@ -298,7 +332,7 @@ def analyze_command(ctx: click.Context, **options: Any) -> None:
     if options["fail_on_new"] and not options["baseline"]:
         raise ConfigError("--fail-on-new requires --baseline")
     config = load_config(options["config_path"])
-    snapshot = load_snapshot(options["snapshot"])
+    snapshot = load_snapshot(options["snapshot"], max_bytes=int(options["max_snapshot_bytes"]))
     baseline = load_report(options["baseline"]) if options["baseline"] else None
     report = analyze(
         snapshot,
@@ -318,6 +352,9 @@ def analyze_command(ctx: click.Context, **options: Any) -> None:
         config=config,
         fail_on=options["fail_on"],
         fail_on_new=bool(options["fail_on_new"]),
+        strict=False,
+        snapshot=None,
+        overwrite=bool(options["overwrite"]),
     )
 
 
@@ -327,6 +364,11 @@ def analyze_command(ctx: click.Context, **options: Any) -> None:
 @click.option("--instance-url", default=None)
 @click.option("--access-token-stdin", is_flag=True)
 @click.option("--api-version", default="62.0", show_default=True)
+@click.option(
+    "--allow-custom-host",
+    is_flag=True,
+    help="Allow an instance URL whose host is not a Salesforce domain.",
+)
 @click.pass_context
 @_guard
 def doctor_command(ctx: click.Context, **options: Any) -> None:
@@ -413,8 +455,15 @@ def _connect(options: Mapping[str, Any]) -> tuple[Credentials, SalesforceClient]
         api_version=str(options.get("api_version") or "62.0"),
         access_token_stdin=bool(options.get("access_token_stdin")),
         stdin=_stdin(),
+        allow_custom_host=bool(options.get("allow_custom_host")),
     )
-    client = SalesforceClient(credentials, refresh=make_refresh(target_org=options.get("target_org")))
+    client = SalesforceClient(
+        credentials,
+        refresh=make_refresh(
+            target_org=options.get("target_org"),
+            allow_custom_host=bool(options.get("allow_custom_host")),
+        ),
+    )
     try:
         chosen = negotiate_api_version(client, credentials.api_version)
     except SalesforceApiError:
@@ -485,15 +534,21 @@ def _emit(
     config: Config,
     fail_on: str | None,
     fail_on_new: bool,
+    strict: bool = False,
+    snapshot: Snapshot | None = None,
+    overwrite: bool = False,
 ) -> None:
-    written = _write_reports(report, formats, out_path, directory=directory)
+    written = _write_reports(report, formats, out_path, directory=directory, overwrite=overwrite)
     if "console" in formats:
         render_console(report, quiet=bool(ctx.obj["quiet"]), paths=written)
     elif written and not ctx.obj["quiet"]:
         for path in written:
             click.echo(f"wrote {path}")
     threshold = resolve_fail_on(fail_on, config.fail_on)
-    raise SystemExit(exit_code_for(report, fail_on=threshold, fail_on_new=fail_on_new))
+    code = exit_code_for(report, fail_on=threshold, fail_on_new=fail_on_new)
+    if strict and snapshot is not None and any(dataset.status == "error" for dataset in snapshot.datasets.values()):
+        code = 3
+    raise SystemExit(code)
 
 
 def _write_reports(
@@ -502,6 +557,7 @@ def _write_reports(
     out_path: str | None,
     *,
     directory: Path | None,
+    overwrite: bool = False,
 ) -> list[str]:
     file_formats = [fmt for fmt in formats if fmt != "console"]
     if not file_formats:
@@ -509,7 +565,7 @@ def _write_reports(
     if directory is not None:
         destinations = [(fmt, directory / f"report{_EXTENSIONS[fmt]}") for fmt in file_formats]
     else:
-        destinations = _destinations(file_formats, out_path)
+        destinations = _destinations(file_formats, out_path, overwrite=overwrite)
     written: list[str] = []
     for fmt, path in destinations:
         write_private_text(path, _RENDERERS[fmt](report))
@@ -517,7 +573,12 @@ def _write_reports(
     return written
 
 
-def _destinations(file_formats: list[str], out_path: str | None) -> list[tuple[str, Path]]:
+def _destinations(
+    file_formats: list[str],
+    out_path: str | None,
+    *,
+    overwrite: bool,
+) -> list[tuple[str, Path]]:
     if out_path is None:
         return [(fmt, Path(f"report{_EXTENSIONS[fmt]}")) for fmt in file_formats]
     path = Path(out_path)
@@ -529,6 +590,7 @@ def _destinations(file_formats: list[str], out_path: str | None) -> list[tuple[s
                 "Pass a directory when writing more than one report, or only that format."
             )
         return [(expected, path)]
+    prepare_output_dir(path, overwrite=overwrite)
     return [(fmt, path / f"report{_EXTENSIONS[fmt]}") for fmt in file_formats]
 
 

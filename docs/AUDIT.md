@@ -8,34 +8,34 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 
 | id | severity | location | verdict |
 | --- | --- | --- | --- |
-| SEC-01 | high | `src/sfsec/client/metadata_soap.py:54`, `:116` | confirmed |
+| SEC-01 | high | `src/sfsec/client/metadata_soap.py` | fixed (`defusedxml`, DOCTYPE/ENTITY reject, 8 MiB cap; `tests/test_client.py`) |
 | SEC-02 | high | `src/sfsec/report/console.py:35` | confirmed |
 | SEC-03 | medium | `src/sfsec/report/templates/report.html.j2:7` | confirmed |
 | SEC-04 | medium | `src/sfsec/report/markdown_report.py:193` | confirmed |
 | SEC-05 | medium | `src/sfsec/report/csv_report.py:52` | confirmed |
 | SEC-06 | low | `src/sfsec/report/sarif_report.py:252` | already handled |
-| SEC-07 | high | `src/sfsec/auth.py:92` | confirmed |
-| SEC-08 | high | `src/sfsec/cli.py:107`, `src/sfsec/engine/runner.py:174` | confirmed |
+| SEC-07 | high | `src/sfsec/auth.py` | fixed (target-org checks, `shutil.which`, warnings-before-JSON; `tests/test_auth.py`) |
+| SEC-08 | high | `src/sfsec/logging.py` | fixed (`show_locals=False`, exception scrub; `tests/test_output_safety.py`). Report-format leak coverage stays with the report fixes. |
 | SEC-09 | high | `src/sfsec/rules/code.py:194` | confirmed |
-| SEC-10 | high | `src/sfsec/snapshot.py:125` | confirmed |
-| SEC-11 | high | `src/sfsec/auth.py:208` | confirmed |
-| SEC-12 | medium | `src/sfsec/client/http.py:90` | confirmed |
+| SEC-10 | high | `src/sfsec/snapshot.py` | fixed (0700 dir, 0600 atomic replace, symlink refusal, `--overwrite`; `tests/test_output_safety.py`) |
+| SEC-11 | high | `src/sfsec/auth.py` | fixed (https, Salesforce host suffixes, no userinfo, path stripped, `--allow-custom-host`; `tests/test_auth.py`) |
+| SEC-12 | medium | `src/sfsec/client/http.py` | fixed (SSL context, never disabled, `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`, `trust_env`; `tests/test_client.py`) |
 | SEC-13 | medium | `src/sfsec/analyzers/patterns.py:22` | confirmed |
-| SEC-14 | medium | `src/sfsec/snapshot.py:93` | confirmed |
+| SEC-14 | medium | `src/sfsec/snapshot.py` | fixed (64 MiB cap, symlink refusal, non-object JSON is `SnapshotError`; `tests/test_output_safety.py`) |
 | SEC-15 | medium | `.github/workflows/ci.yml:15` | confirmed |
 | PRV-01 | high | `src/sfsec/collect/redact.py:12` | confirmed |
 | PRV-02 | medium | `src/sfsec/collect/datasets/standard.py:77` | confirmed |
 | PRV-03 | medium | `docs/` (missing `PRIVACY.md`) | confirmed |
 | PRV-04 | medium | `src/sfsec/logging.py:13` | confirmed |
 | EDGE-20 | medium | `src/sfsec/collect/datasets/special.py:188` | confirmed |
-| EDGE-21 | high | `src/sfsec/client/http.py:365` | confirmed |
+| EDGE-21 | high | `src/sfsec/client/http.py` | fixed (refresh lock, one refresh reused by other workers; `tests/test_client.py`) |
 | EDGE-22 | medium | `src/sfsec/cli.py:138` | confirmed |
-| EDGE-23 | medium | `src/sfsec/cli.py:107` | confirmed |
-| EDGE-24 | medium | `src/sfsec/client/http.py:207` | confirmed |
+| EDGE-23 | medium | `src/sfsec/cli.py` | fixed (exit 130, atomic writes; `tests/test_output_safety.py`) |
+| EDGE-24 | medium | `src/sfsec/client/http.py` | fixed (failed readMetadata names kept, other chunks kept; `tests/test_output_safety.py`) |
 | EDGE-25 | medium | `src/sfsec/collect/datasets/base.py:85` | confirmed |
 | EDGE-26 | low | `src/sfsec/timeutil.py:24` | confirmed |
 | EDGE-27 | low | `src/sfsec/collect/soql.py:139` | already handled |
-| EDGE-28 | medium | `src/sfsec/auth.py:208` | confirmed |
+| EDGE-28 | medium | `src/sfsec/auth.py` | fixed (same host policy as SEC-11, including sandbox, scratch, mil, and China hosts) |
 | EDGE-29 | low | `src/sfsec/engine/suppressions.py:20` | confirmed |
 | EDGE-30 | low | `src/sfsec/engine/baseline.py:7` | confirmed |
 | RULE-31 | medium | `src/sfsec/rules/hc.py:146`, `share.py:22`, `engine/context.py:118` | confirmed |

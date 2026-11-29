@@ -126,21 +126,34 @@ class MetadataDataset:
             names = list(self.full_names) if self.full_names else _listed_names(client, self.metadata_type)
             if not names:
                 return make_dataset(status="ok", source="metadata", records=[], query=None)
-            raw = client.metadata_read(self.metadata_type, names)
+            detailed = client.metadata_read_detailed(self.metadata_type, names)
         except SalesforceApiError as exc:
             return from_api_error("metadata", exc)
+        if detailed.error is not None and not detailed.records:
+            failed = ", ".join(detailed.failed_names[:20])
+            mapped = from_api_error("metadata", detailed.error)
+            if failed and mapped.reason:
+                mapped.reason = f"{mapped.reason}; failed names: {failed}"[:500]
+            mapped.failures = list(detailed.failed_names)
+            return mapped
         records: list[dict[str, Any]] = []
-        for item in raw:
+        for item in detailed.records:
             projected = self.project(item) if self.project else item
             if projected:
                 records.append(projected)
         truncated = len(records) > ctx.max_records
+        reason = None
+        if detailed.failed_names:
+            shown = ", ".join(detailed.failed_names[:20])
+            reason = f"readMetadata failed for {shown}"
         return make_dataset(
             status="ok",
             source="metadata",
             records=records[: ctx.max_records],
             query=None,
             truncated=truncated,
+            reason=reason,
+            failures=detailed.failed_names,
         )
 
 

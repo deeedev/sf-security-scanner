@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from sfsec.errors import SnapshotError
+from sfsec.errors import ConfigError, SnapshotError
+
+DEFAULT_MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
 
 SCHEMA_VERSION = 1
 
@@ -78,6 +81,8 @@ class DatasetSnapshot(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     truncated: bool = False
     records: list[dict[str, Any]] = Field(default_factory=list)
+    # Names a metadata read could not fetch. Empty for REST datasets. Omitted from JSON when empty.
+    failures: list[str] = Field(default_factory=list)
 
 
 class Snapshot(BaseModel):
@@ -90,9 +95,23 @@ class Snapshot(BaseModel):
     datasets: dict[str, DatasetSnapshot]
 
 
-def load_snapshot(path: str | Path) -> Snapshot:
-    """Load and validate a snapshot. schema_version newer than 1 is refused."""
+def load_snapshot(path: str | Path, *, max_bytes: int | None = None) -> Snapshot:
+    """Load and validate a snapshot. schema_version newer than 1 is refused.
+
+    ``max_bytes`` defaults to 64 MiB, or ``SFSEC_MAX_SNAPSHOT_BYTES`` when that
+    environment variable is a positive integer. The file is not parsed when it
+    is larger than the cap. Unexpected JSON types become SnapshotError.
+    """
     file_path = Path(path)
+    if file_path.is_symlink():
+        raise SnapshotError(f"refusing to read snapshot through a symlink: {file_path}")
+    limit = _snapshot_limit(max_bytes)
+    try:
+        size = file_path.stat().st_size
+    except OSError as exc:
+        raise SnapshotError(f"cannot read snapshot {file_path}: {exc.strerror or exc}") from exc
+    if size > limit:
+        raise SnapshotError(f"snapshot {file_path} is {size} bytes; the cap is {limit}")
     try:
         raw = file_path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -119,32 +138,87 @@ def load_snapshot(path: str | Path) -> Snapshot:
 def snapshot_json(snapshot: Snapshot) -> str:
     """Canonical snapshot JSON. Keys are sorted so writes are deterministic."""
     payload = snapshot.model_dump(mode="json")
+    datasets = payload.get("datasets")
+    if isinstance(datasets, dict):
+        for dataset in datasets.values():
+            if isinstance(dataset, dict) and not dataset.get("failures"):
+                dataset.pop("failures", None)
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def prepare_output_dir(path: str | Path, *, overwrite: bool) -> Path:
+    """Create the report directory mode 0700, or refuse a symlink or a non-empty directory.
+
+    Ancestor directories are created with the process umask and are not chmodded,
+    so a path under the home directory does not lock the user out of their home.
+    """
+    directory = Path(path)
+    if _is_symlink(directory):
+        raise ConfigError(f"refusing to write through symlink {directory}")
+    if directory.exists():
+        if not directory.is_dir():
+            raise ConfigError(f"{directory} exists and is not a directory")
+        if any(directory.iterdir()) and not overwrite:
+            raise ConfigError(f"{directory} is not empty; pass --overwrite to replace its reports")
+        os.chmod(directory, 0o700)
+        return directory
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(mode=0o700)
+    os.chmod(directory, 0o700)
+    return directory
 
 
 def write_snapshot(path: str | Path, snapshot: Snapshot) -> None:
     """Write a snapshot with mode 0600 so org configuration is not world-readable."""
-    file_path = Path(path)
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    text = snapshot_json(snapshot)
-    _write_private(file_path, text)
+    write_private_text(path, snapshot_json(snapshot))
 
 
 def write_private_text(path: str | Path, text: str) -> None:
-    """Write text with mode 0600. Reports contain the same org data as snapshots."""
-    file_path = Path(path)
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    _write_private(file_path, text)
+    """Write text atomically with mode 0600. A symlink destination is refused."""
+    _write_private(Path(path), text)
 
 
 def _write_private(path: Path, text: str) -> None:
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    fd = os.open(path, flags, 0o600)
+    """Write via a temp file in the same directory, then os.replace.
+
+    An interrupt before the replace leaves the previous file untouched and
+    deletes the temp file. O_NOFOLLOW is applied when opening the temp file
+    is not enough: the destination and its parent are rejected when they are
+    symlinks, so the replace cannot follow one.
+    """
+    if _is_symlink(path):
+        raise ConfigError(f"refusing to write through symlink {path}")
+    parent = path.parent
+    if _is_symlink(parent):
+        raise ConfigError(f"refusing to write through symlink {parent}")
+    parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".sfsec-", suffix=".tmp", dir=parent)
+    tmp = Path(tmp_name)
     try:
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
-            fd = -1
-    finally:
-        if fd != -1:
-            os.close(fd)
-    os.chmod(path, 0o600)
+        if _is_symlink(path):
+            raise ConfigError(f"refusing to write through symlink {path}")
+        os.replace(tmp, path)
+        os.chmod(path, 0o600)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+
+
+def _snapshot_limit(explicit: int | None) -> int:
+    if explicit is not None:
+        if explicit < 1:
+            raise SnapshotError("max snapshot bytes must be at least 1")
+        return explicit
+    raw = os.environ.get("SFSEC_MAX_SNAPSHOT_BYTES", "").strip()
+    if raw.isdigit() and int(raw) >= 1:
+        return int(raw)
+    return DEFAULT_MAX_SNAPSHOT_BYTES
+
+
+def _is_symlink(path: Path) -> bool:
+    # lexists is not required: is_symlink is false when the path is missing.
+    return path.is_symlink()

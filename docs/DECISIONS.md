@@ -618,3 +618,46 @@ that switch on; it does not clear a flag that was set on the group. The
 subcommand options are parsed after the group callback, and the callback
 updates `ctx.obj` and the logger. `sfsec scan --quiet` prints the same one
 summary line as `sfsec --quiet scan`.
+
+## Phase 6 — transport, auth, and output
+
+These override the phase 1 note that SOAP uses `xml.etree` only.
+
+- SOAP responses are parsed with `defusedxml`. A body that contains `<!DOCTYPE` or
+  `<!ENTITY` is rejected before parse. Bodies larger than 8 MiB are rejected.
+  REST JSON bodies are not under that cap: an Apex page can be large, and the
+  size risk called out for XML is entity expansion.
+- `--target-org` is rejected when it is empty, has surrounding whitespace, starts
+  with `-`, or contains a control character. The value is one argv element, never
+  a shell string. `sf` and `sfdx` are resolved with `shutil.which` so Windows
+  `sf.cmd` is the argv program. Tests inject `which` because CI has no `sf` binary.
+  A non-zero `sf` exit still does not fall through to `sfdx`.
+- `sf` stdout is never placed in an exception or a log line. The first JSON object
+  is taken with `JSONDecoder.raw_decode` so a warning printed before the object is
+  ignored. Text that is not JSON is reported as non-JSON without echoing stdout.
+- Instance URLs must be https, must not contain a username or password, and must
+  use port 443 or no port. The host must be a Salesforce suffix
+  (`salesforce.com`, `force.com`, `salesforce-setup.com`, `sfcrmproducts.cn`,
+  `salesforce.mil`, `cloudforce.com`, `crmforce.mil`) or a subdomain of one,
+  unless `--allow-custom-host` is set. The path, query, and fragment are dropped.
+  `my.salesforce.com`, sandbox, scratch, and enhanced domains match `salesforce.com`.
+- TLS verification cannot be turned off. `SSL_CERT_FILE`, then `REQUESTS_CA_BUNDLE`,
+  builds the SSL context. A missing bundle file is a config error. `trust_env=True`
+  keeps the standard proxy variables.
+- A 401 refresh takes a lock. If another worker already replaced the token that
+  failed, the waiter reuses that token and does not call `sf org display` again.
+- Report directories are mode 0700. Only the leaf directory is chmodded, so a path
+  under the home directory does not lock the home directory. Files are written to
+  a temp file in that directory and `os.replace`d, mode 0600. A symlink destination
+  or symlink parent is refused. A non-empty output directory is refused unless
+  `--overwrite` is passed. `KeyboardInterrupt` exits 130. An interrupt before
+  `os.replace` deletes the temp file and leaves the previous file in place.
+- `analyze` refuses a snapshot larger than 64 MiB (`--max-snapshot-bytes` or
+  `SFSEC_MAX_SNAPSHOT_BYTES`), refuses a symlink, and rejects JSON that is not an
+  object. There is no `eval` or `pickle`.
+- Uncaught tracebacks use Rich with `show_locals=False`. Exception message strings
+  are scrubbed before the traceback is rendered. `Credentials` serializes the
+  access token as `***`.
+- One failed `readMetadata` chunk records the full names and keeps the records
+  from the chunks that succeeded. The dataset is `error` only when every chunk
+  failed.
