@@ -144,6 +144,7 @@ def _catalog() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
             "ProfileId",
             "PermissionsModifyAllData",
             "PermissionsViewSetup",
+            "PermissionsManageTwoFactor",
             "PermissionsManageMFA",
             "Type",
             "PermissionSetGroupId",
@@ -223,6 +224,7 @@ def _rows(sobject: str, *, namespace: str) -> list[dict[str, Any]]:
                 "Profile": admin_profile,
                 "PermissionsModifyAllData": True,
                 "PermissionsViewSetup": True,
+                "PermissionsManageTwoFactor": True,
                 "PermissionsManageMFA": True,
             },
             {

@@ -850,3 +850,29 @@ text strip email addresses as well as session ids and bearer tokens.
   this org`. `UNKNOWN_EXCEPTION` stays an error for that type and is recorded
   in `failed_names`. Doctor treats the dataset as available when
   `describeMetadata` lists `ExternalClientApplication`.
+
+## Phase 7 — MFA permission and doctor
+
+- `TwoFactorMethodsInfo` is visible with **Manage Multi-Factor Authentication
+  in API**. The object field is `PermissionsManageTwoFactor` and the
+  permission-set metadata name is `ManageTwoFactor`. `PermissionsTwoFactorApi`
+  / `TwoFactorApi` is **Multi-Factor Authentication for API Logins**. It does
+  not reveal the MFA object, and granting it would require MFA on API logins.
+  The earlier live scan reported Manage MFA in API as yes because the
+  capability flag was true for any permission whose name contained `mfa` or
+  `twofactor`, including `PermissionsForceTwoFactor` on the admin profile.
+- The flag is now true only for `PermissionsManageTwoFactor`, or for a field
+  whose describe label is exactly `Manage Multi-Factor Authentication in API`
+  when the API name differs. `ForceTwoFactor` and `TwoFactorApi` do not count.
+- `scanner-permset` deploys `SFSEC_Scanner` with the permissions in
+  `docs/PERMISSIONS.md`: ApiEnabled, ViewSetup, ViewAllUsers, ManageTwoFactor,
+  ModifyAllData, ViewAllData, AuthorApex, CustomizeApplication, ManageUsers,
+  ViewEventLogFiles, ManageEncryptionKeys, and ViewRoles (View Roles and Role
+  Hierarchy). Modify All Data is included because Health Check requires it.
+  `TwoFactorApi` is omitted on purpose. Platform dependencies discovered at
+  deploy time are recorded with the live result.
+- `sfsec doctor` appends, for every unavailable dataset, the missing
+  permission or feature and the deploy-and-assign commands for
+  `SFSEC_Scanner`. A dataset that describes successfully does not get that
+  sentence. SecuritySettings missing from `describeMetadata` still says a
+  scan can read fullName `Security`.

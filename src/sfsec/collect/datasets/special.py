@@ -452,20 +452,17 @@ def _capability_flags(client: SalesforceClient, user: dict[str, Any]) -> tuple[d
         for field in describe.get("fields") or []
         if isinstance(field, dict) and isinstance(field.get("name"), str)
     }
-    mfa_fields = [
-        name
-        for name in sorted(field_names)
-        if name.startswith("Permissions") and ("mfa" in name.lower() or "twofactor" in name.lower())
-    ]
+    manage_mfa = _manage_mfa_field(describe.get("fields") or [])
     selected = ["Id"]
     for name in ("IsOwnedByProfile", "ProfileId", "PermissionsModifyAllData", "PermissionsViewSetup"):
         if name in field_names:
             selected.append(name)
         elif name.startswith("Permissions"):
             missing.append(name)
-    for name in mfa_fields:
-        if name not in selected:
-            selected.append(name)
+    if manage_mfa and manage_mfa not in selected:
+        selected.append(manage_mfa)
+    elif manage_mfa is None:
+        missing.append("PermissionsManageTwoFactor")
     assignment_ids = _assignment_ids(client, user_id, missing)
     profile_id = user.get("ProfileId")
     clauses: list[str] = []
@@ -488,9 +485,30 @@ def _capability_flags(client: SalesforceClient, user: dict[str, Any]) -> tuple[d
                 flags["has_modify_all_data"] = True
             if as_true(row.get("PermissionsViewSetup")):
                 flags["has_view_setup"] = True
-            if any(as_true(row.get(name)) for name in mfa_fields):
+            if manage_mfa and as_true(row.get(manage_mfa)):
                 flags["has_manage_mfa_api"] = True
     return flags, assignment_ids, missing
+
+
+def _manage_mfa_field(fields: list[Any]) -> str | None:
+    """The field that grants Manage Multi-Factor Authentication in API.
+
+    The verified name is PermissionsManageTwoFactor. TwoFactorApi is a different
+    permission (MFA required for API logins) and does not count. A describe that
+    uses another API name is accepted only when its label is exact.
+    """
+    labelled: str | None = None
+    for field in fields:
+        if not isinstance(field, dict):
+            continue
+        name = field.get("name")
+        if not isinstance(name, str):
+            continue
+        if name == "PermissionsManageTwoFactor":
+            return name
+        if field.get("label") == "Manage Multi-Factor Authentication in API":
+            labelled = name
+    return labelled
 
 
 def _assignment_ids(client: SalesforceClient, user_id: str, missing: list[str]) -> list[str]:

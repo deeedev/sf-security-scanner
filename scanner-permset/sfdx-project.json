@@ -1,0 +1,10 @@
+{
+  "packageDirectories": [
+    {
+      "path": "force-app",
+      "default": true
+    }
+  ],
+  "name": "sfsec-scanner-permset",
+  "sourceApiVersion": "62.0"
+}

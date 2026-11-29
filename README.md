@@ -72,6 +72,20 @@ and document bodies, as applicable. Datasets the user cannot read become
 The full list, generated from the collectors, is
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md).
 
+Deploy the permission set in `scanner-permset` and assign it to the scanning
+user. It grants that list, including Modify All Data because Health Check
+will not return without it, and Manage Multi-Factor Authentication in API
+(`ManageTwoFactor`). It does not grant `TwoFactorApi`. That permission
+requires MFA on API logins and does not make `TwoFactorMethodsInfo` visible.
+
+```bash
+sf project deploy start -d scanner-permset --target-org X
+sf org assign permset -n SFSEC_Scanner --target-org X
+```
+
+`sfsec doctor` prints the missing permission or feature for every unavailable
+dataset, and the same deploy-and-assign commands.
+
 ## CI
 
 Exit 0 when every unsuppressed finding is below the fail threshold. When
