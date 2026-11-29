@@ -508,3 +508,24 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   `UNKNOWN_EXCEPTION`. That stays a dataset `error`, which makes INTEG-004
   and INTEG-005 `NOT_EVALUATED`. Connected apps cannot be created here, so
   those rules cannot be seeded.
+
+## Phase 4 — live validation
+
+- The checklist, counts, and platform gaps are in `docs/LIVE_VALIDATION.md`.
+  Reports stay under `reports/`, which is gitignored. The scratch org is left
+  running under alias `sfsec-scratch`.
+- Metadata collection reads a known type even when `describeMetadata` omits
+  it. On this org `SecuritySettings` is omitted and `readMetadata` still
+  returns the session and password settings. Doctor stays describe-only, so
+  it reports that dataset unavailable while the scan collects it.
+- `Manage MFA in API` on the scanning user does not imply the MFA sObject
+  exists. `mfa_methods` is `NOT_FOUND`, so AUTH-001 and AUTH-002 are
+  `NOT_EVALUATED`. `encryption_secrets` is `NOT_FOUND` without Shield.
+- Experience Cloud setup failed within the seed script's 180 second cap, and
+  `Network` is `NOT_FOUND`. Guest profile access was not changed.
+- One extra user was created. A second create failed at the licence limit.
+  PRIV-001 stays a pass because the Modify All Data count is 2 and the
+  default threshold fires only above 3.
+- PRIV-009 does not list the seeded permission set. That set has Modify All
+  Data, which the rule skips so PRIV-003 can report it. The medium findings
+  are other permission sets on the configured sensitive objects.
