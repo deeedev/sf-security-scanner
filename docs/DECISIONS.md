@@ -895,3 +895,78 @@ text strip email addresses as well as session ids and bearer tokens.
   Features value.` The Experience Cloud definition requests `EventLogFile`
   and `PlatformEncryption` without that name. Acceptance of those two is
   recorded with the org.
+
+## Phase 7 — live orgs
+
+- The Dev Hub was at its active scratch-org limit. Two leftover scratch orgs
+  had org name `sfsec scratch`, no alias, and the same expiration as
+  `sfsec-scratch`. They were deleted so `sfsec-exp` could be created. No other
+  alias was touched, and the default org was not changed.
+- `sfsec-exp` accepted features `Communities`, `ExperienceBundle`, `Sites`,
+  `PlatformEncryption`, and `EventLogFile`, and
+  `settings.communitiesSettings.enableNetworksEnabled`. `TransactionSecurity`
+  was not requested again.
+- Build Your Own (LWR) is in `sf community template list`. Creating it requires
+  `templateParams.AuthenticationType`. The site was created with
+  `AUTHENTICATED_WITH_PUBLIC_ACCESS_ENABLED` so a guest user exists. The create
+  call returns immediately with a BackgroundOperation. The network row appeared
+  within the first poll. Publish is also asynchronous. Network metadata
+  `status` Live is what made `Network.Status` Live.
+- Guest file access, guest Chatter, and self-registration are
+  `enableGuestFileAccess`, `enableGuestChatter`, and `selfRegistration` on
+  Network metadata. They map to `OptionsGuestFileAccessEnabled`,
+  `OptionsGuestChatterEnabled`, and `OptionsSelfRegistrationEnabled`.
+  `OptionsApiAccessEnabled` is not a field on Network in this org. The
+  retrieved network file contains the org sender address, so it is not
+  committed. The applied values are Live, guest file access, guest Chatter,
+  and self-registration.
+- A guest sharing rule uses `sharingGuestRules` and `includeHVUOwnedRecords`.
+  `includeRecordsOwnedByAll` is not valid on that type. `sharedTo/guestUser`
+  must be the guest user's community nickname (`SFSEC_Vuln_Site` for this
+  site), not the display name. The display name was rejected with `Specify a
+  guest user’s nickname for the guestUser field.` SHARE-004 treats the
+  `guestUser` element name as the guest audience even when the value is that
+  nickname.
+- The guest user license accepted API Enabled, Read on Account and Contact,
+  field read on Contact, Apex class access, and a flow. It rejected
+  `ViewAllUsers` and `ViewAllForeignKeyNames` with `The user license doesn't
+  allow the permission: ViewAllUsers` and the same sentence for
+  `ViewAllForeignKeyNames`. GUEST-004 therefore stays a pass on this license.
+  Site-only metadata is under `testorg/experience` so `seed.sh` does not deploy
+  it to `sfsec-scratch`.
+- Classic connected-app deploy failed with `You can’t create a connected app.
+  To enable connected app creation, contact Salesforce Customer Support.`
+  The external client app deployed. The org stored `isPkceRequired` true and
+  `isRefreshTokenRotationEnabled` true even though the source asked for PKCE
+  false and did not set rotation. `isSecretRequiredForRefreshToken` stayed
+  false. Scopes came back as `Api, Full, RefreshToken`. Consumer key, secret,
+  `oauthLink`, and `orgScopedExternalApp` are in the retrieve and are not
+  stored by the collector. The SOAP fixtures use that element set with fake
+  values.
+- The only classic connected app on these scratch orgs is the packaged
+  `CPQIntegrationUserApp`. `readMetadata` returns `UNKNOWN_EXCEPTION` for it,
+  and it has no namespace prefix, so it is not skipped as a managed package.
+  When that is the only name, `connected_apps_metadata` stays `error`.
+  INTEG-004 and INTEG-005 still run when `external_client_apps` is `ok`.
+  A failed name on an `error` dataset is partial data, so a rule with no other
+  finding is `NOT_EVALUATED` rather than a pass.
+- `SFSEC_Scanner` would not deploy until the platform dependencies were added:
+  Author Apex needs `ModifyMetadata`, Customize Application needs
+  `ManageCustomPermissions`, Manage Multi-Factor Authentication in API needs
+  the user-administration permissions it named, and Modify All Data needs the
+  long list it named. Those names are in the permission set. The description
+  must be 255 characters or shorter. A root `sfdx-project.json` makes
+  `sf project deploy start -d scanner-permset` work from the repository root.
+- After that permission set is assigned, `TwoFactorMethodsInfo`,
+  `TenantSecret`, and `EventLogFile` are readable on both scratch orgs.
+  `TenantSecret` has no rows, so DATA-003 is the informational finding, not
+  the unlicensed sentence. `EventLogFile` count is 0, so MON-002 is the
+  informational finding. `TransactionSecurityPolicy` is readable without the
+  rejected scratch feature and is empty, so MON-003 is the informational
+  finding. PRIV-010's live reason is exactly `permission not present in this
+  org's API version/edition`.
+- The Salesforce CLI OAuth token is app name `Salesforce CLI`. It does not
+  match the external client app, and its last-used date is recent, so
+  INTEG-001 does not fail and INTEG-002 passes. INTEG-001 is `NOT_EVALUATED`
+  on an org whose only connected-app metadata name failed, because that failed
+  name is partial data.

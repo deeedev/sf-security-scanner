@@ -124,3 +124,116 @@ From that environment, `sfsec doctor --target-org sfsec-scratch` exits 0.
 exits 1. Score 69, grade D. It wrote `report.json`, `report.html`, and `report.sarif`
 (SARIF 2.1.0). The HTML file is 260542 bytes, contains the template's filter script,
 and the scan printed no missing-template error.
+
+## Phase 7 re-scan
+
+Coverage on `sfsec-scratch` before this phase was 0.8947 (FAIL 35, PASS 33,
+NOT_EVALUATED 23). After assigning `SFSEC_Scanner` and re-scanning:
+
+| Org | Score | Grade | Coverage | FAIL | PASS | NOT_EVALUATED |
+| --- | --- | --- | --- | --- | --- | --- |
+| sfsec-scratch | 49 | F | 0.9079 | 38 | 31 | 22 |
+| sfsec-exp | 49 | F | 0.9737 | 49 | 25 | 17 |
+
+`sfsec-exp` was created from `testorg/config/project-scratch-def-exp.json`
+with Communities, ExperienceBundle, Sites, PlatformEncryption, and EventLogFile.
+`TransactionSecurity` is not a valid scratch feature. Both scans used
+`--target-org` and `--fail-on none`. Reports stayed under `reports/`, which
+is gitignored. The default org was not changed.
+
+Rules that did not fail on either org are validated by the insecure and
+hardened fixtures and by `docs/LIVE_TESTING_GUIDE.md`.
+
+| Rule | Scratch expected | Scratch actual | Exp expected | Exp actual | Note |
+| --- | --- | --- | --- | --- | --- |
+| AUTH-002 | FAIL x1 (top critical) | FAIL x1 (top critical) | FAIL x1 (top critical) | FAIL x1 (top critical) | Same MFA dataset. An admin without a method is the top severity. |
+| GUEST-002 | PASS | PASS | FAIL x3 (top critical) | FAIL x3 (top critical) | Guest object permissions, including Read on Account and Contact. |
+| GUEST-005 | PASS | PASS | FAIL x1 (top critical) | FAIL x1 (top critical) | Guest profile can run SFSEC_Vuln_GuestController (without sharing). |
+| SHARE-004 | PASS | PASS | FAIL x1 (top critical) | FAIL x1 (top critical) | Criteria guest share. The guestUser value is the site nickname. |
+| AUTH-001 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | mfa_methods is ok after SFSEC_Scanner. Seeded users have no MFA method. |
+| CODE-001 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
+| CODE-002 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
+| CODE-004 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x4 (top high) | FAIL x4 (top high) |  |
+| CODE-006 | FAIL x3 (top high) | FAIL x3 (top high) | FAIL x9 (top high) | FAIL x9 (top high) |  |
+| GUEST-003 | PASS | PASS | FAIL x1 (top high) | FAIL x1 (top high) | API Enabled was accepted on the guest license. |
+| HC-001 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
+| HC-002 | FAIL x23 (top high) | FAIL x23 (top high) | FAIL x24 (top high) | FAIL x24 (top high) |  |
+| INTEG-004 | NOT_EVALUATED | NOT_EVALUATED | FAIL x1 (top high) | FAIL x1 (top high) | External client app has Full, Api, RefreshToken, and IP Bypass. Classic connected-app create was refused. |
+| NET-001 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | High, not critical. The platform will not store a full IPv4 range. |
+| NET-003 | FAIL x2 (top high) | FAIL x2 (top high) | FAIL x2 (top high) | FAIL x2 (top high) |  |
+| PRIV-003 | FAIL x2 (top high) | FAIL x2 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
+| PRIV-004 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
+| SHARE-001 | FAIL x8 (top medium) | FAIL x8 (top medium) | FAIL x8 (top high) | FAIL x8 (top high) | External organization-wide default is public read/write. High on sfsec-exp because a site is active. |
+| SHARE-003 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top high) | FAIL x1 (top high) | Custom object external read. High on sfsec-exp because a site is active. |
+| USER-002 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
+| AUTH-003 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| CODE-003 | FAIL x3 (top medium) | FAIL x3 (top medium) | FAIL x3 (top medium) | FAIL x3 (top medium) |  |
+| CODE-007 | FAIL x2 (top medium) | FAIL x2 (top medium) | FAIL x2 (top medium) | FAIL x2 (top medium) |  |
+| CODE-008 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| CODE-009 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| CODE-011 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| GUEST-006 | PASS | PASS | FAIL x24 (top medium) | FAIL x24 (top medium) | Contact field reads, including Email and Phone. |
+| GUEST-007 | NOT_EVALUATED | NOT_EVALUATED | FAIL x2 (top medium) | FAIL x2 (top medium) | Guest file access and guest Chatter are medium. Self-registration is info. |
+| GUEST-008 | PASS | PASS | FAIL x1 (top medium) | FAIL x1 (top medium) | Guest profile can run SFSEC_Vuln_Guest_Flow. |
+| HC-003 | FAIL x4 (top medium) | FAIL x4 (top medium) | FAIL x4 (top medium) | FAIL x4 (top medium) |  |
+| INTEG-003 | NOT_EVALUATED | NOT_EVALUATED | FAIL x1 (top medium) | FAIL x1 (top medium) | External client app refresh policy is Infinite. sfsec-scratch has no external client app and no readable connected-app metadata. |
+| MON-001 | FAIL x3 (top medium) | FAIL x3 (top medium) | FAIL x3 (top medium) | FAIL x3 (top medium) |  |
+| NET-004 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| NET-005 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| PRIV-005 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| PRIV-009 | FAIL x2 (top medium) | FAIL x2 (top medium) | FAIL x2 (top medium) | FAIL x2 (top medium) |  |
+| SESS-005 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| SESS-008 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| SHARE-002 | FAIL x8 (top medium) | FAIL x8 (top medium) | FAIL x8 (top medium) | FAIL x8 (top medium) |  |
+| USER-001 | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) | FAIL x1 (top medium) |  |
+| CODE-005 | FAIL x1 (top low) | FAIL x1 (top low) | FAIL x2 (top low) | FAIL x2 (top low) |  |
+| CODE-010 | FAIL x1 (top low) | FAIL x1 (top low) | FAIL x1 (top low) | FAIL x1 (top low) |  |
+| INTEG-005 | NOT_EVALUATED | NOT_EVALUATED | FAIL x1 (top low) | FAIL x1 (top low) | The org stored PKCE as required. The refresh secret stayed optional, which is the low finding. |
+| MON-003 | FAIL x1 (top low) | FAIL x1 (top low) | FAIL x1 (top low) | FAIL x1 (top low) | TransactionSecurity was rejected as a scratch feature. The policy object is readable and empty. |
+| DATA-003 | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) | TenantSecret is readable and empty, so this is the info finding. PlatformEncryption was accepted on sfsec-exp. |
+| GUEST-001 | NOT_EVALUATED | NOT_EVALUATED | FAIL x1 (top info) | FAIL x1 (top info) | sfsec-exp network is Live. sfsec-scratch has no Network object. |
+| MON-002 | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) | EventLogFile is readable and the 7 day count is 0. |
+| MON-005 | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) |  |
+| PRIV-011 | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) | FAIL x1 (top info) |  |
+| AUTH-004 | PASS | PASS | PASS | PASS |  |
+| AUTH-005 | PASS | PASS | PASS | PASS |  |
+| AUTH-006 | PASS | PASS | PASS | PASS |  |
+| CODE-012 | PASS | PASS | PASS | PASS |  |
+| DATA-001 | PASS | PASS | PASS | PASS |  |
+| DATA-002 | PASS | PASS | PASS | PASS |  |
+| GUEST-004 | PASS | PASS | FAIL | PASS | Expected a fail. The guest license rejected ViewAllUsers and ViewAllForeignKeyNames. |
+| INTEG-001 | FAIL | NOT_EVALUATED | FAIL | NOT_EVALUATED | Expected a fail from the CLI token. That token does not match the external client app, and the unread CPQ app is partial data. |
+| INTEG-002 | PASS | PASS | PASS | PASS | The CLI token was used the same day, so it is inside the 90 day window. |
+| INTEG-006 | PASS | PASS | PASS | PASS |  |
+| INTEG-007 | PASS | PASS | PASS | PASS |  |
+| INTEG-008 | PASS | PASS | PASS | PASS |  |
+| MON-004 | PASS | PASS | PASS | PASS |  |
+| NET-002 | PASS | PASS | PASS | PASS |  |
+| NET-006 | PASS | PASS | PASS | PASS |  |
+| PRIV-001 | PASS | PASS | PASS | PASS |  |
+| PRIV-002 | PASS | PASS | PASS | PASS |  |
+| PRIV-006 | PASS | PASS | PASS | PASS |  |
+| PRIV-007 | PASS | PASS | PASS | PASS |  |
+| PRIV-008 | PASS | PASS | PASS | PASS |  |
+| PRIV-010 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | PermissionsBypassMFAForUiLogins is absent. The reason names the API version and edition. |
+| PWD-001 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| PWD-002 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| PWD-003 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| PWD-004 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| PWD-005 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| PWD-006 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| PWD-007 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-001 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-002 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-003 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-004 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-006 | FAIL | PASS | FAIL | PASS | Expected a fail. The platform kept CSRF on GET and POST enabled. |
+| SESS-007 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-009 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-010 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| SESS-011 | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED | Not evaluated because Health Check risks were collected. See the testing guide. |
+| USER-003 | PASS | PASS | PASS | PASS |  |
+| USER-004 | PASS | PASS | PASS | PASS |  |
+| USER-005 | PASS | PASS | PASS | PASS |  |
+| USER-006 | PASS | PASS | PASS | PASS |  |
+| USER-007 | PASS | PASS | PASS | PASS |  |
