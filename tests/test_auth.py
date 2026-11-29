@@ -6,10 +6,10 @@ import json
 import subprocess
 
 import pytest
-from tests.conftest import session_token
 
 from sfsec.auth import credentials_from_cli, refresh_credentials, resolve_credentials
 from sfsec.errors import AuthError, ConfigError
+from tests.conftest import session_token
 
 
 def _completed(stdout: str, returncode: int = 0) -> subprocess.CompletedProcess[str]:

@@ -47,6 +47,9 @@ extend-exclude = ["docs"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["sfsec", "tests"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["E501"]
 
