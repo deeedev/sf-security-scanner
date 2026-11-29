@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.1
+
+Local HTML review.
+
+- The HTML report is a self-contained review page. Each row is a finding, a
+  coverage gap, or a rule error, with severity, evidence, and the rule's
+  remediation as feedback. Filters, view buttons, and arrow keys stay inside
+  the file. Nothing is loaded from the network.
+- `scan` and `analyze` open that file in the local browser. `--no-open` skips
+  it. A missing browser prints a warning and does not change the exit code.
+  `analyze` writes HTML by default, together with the console summary and JSON.
+- Security category scores and Platform Health cards include a legend. The
+  number is the category score (0–100). The letter is the grade: A 90+,
+  B 80+, C 70+, D 60+, F below 60.
+- Guest object access follows Salesforce guest-user least privilege. Read, and
+  Create on an object that is not sensitive, is not a finding. Read or Create
+  on a sensitive object is medium. Edit or Delete is high. View All or Modify
+  All is critical. A guest sharing rule with no criteria is critical. A
+  criteria-based Read rule on any other object is not.
+- `GUEST-009` flags a Visualforce page granted to a guest when its controller
+  or extension is `without sharing`, or exposes Aura or Remote Action without
+  a sharing keyword. The platform login and error pages are ignored. The
+  scanner does not request the site.
+
 ## 0.3.0
 
 Platform Health, a second module beside the security catalogue.

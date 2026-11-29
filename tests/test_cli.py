@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import webbrowser
 from pathlib import Path
 
 import httpx
@@ -11,7 +12,7 @@ import pytest
 import respx
 from click.testing import CliRunner
 
-from sfsec.cli import cli, main
+from sfsec.cli import cli, main, open_html_report
 from sfsec.report.json_report import load_report
 from tests.conftest import session_token
 from tests.fake_org import INSTANCE, FakeOrg
@@ -23,7 +24,7 @@ RUNNER = CliRunner()
 def test_version_rules_and_analyze_exits() -> None:
     version = RUNNER.invoke(cli, ["version"])
     assert version.exit_code == 0
-    assert "sfsec 0.3.0" in version.output
+    assert "sfsec 0.3.1" in version.output
     listed = RUNNER.invoke(cli, ["rules", "list"])
     assert listed.exit_code == 0
     assert "PRIV-001" in listed.output
@@ -269,6 +270,7 @@ _SCAN_FLAGS = (
     "--strict",
     "--overwrite",
     "--allow-custom-host",
+    "--no-open",
 )
 
 
@@ -285,6 +287,7 @@ def test_scan_and_diff_help_list_the_phase_3_flags() -> None:
     analyze = RUNNER.invoke(cli, ["analyze", "--help"])
     assert analyze.exit_code == 0
     assert "none" in analyze.output
+    assert "--no-open" in analyze.output
     diff = RUNNER.invoke(cli, ["diff", "--help"])
     assert diff.exit_code == 0
     assert "--format" in diff.output
@@ -596,3 +599,90 @@ def test_main_keeps_success_and_finding_exit_codes(
         main()
     assert failed.value.code == 1
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_analyze_default_opens_the_local_html_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opened_reports: list[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--fail-on", "none"])
+    assert result.exit_code == 0, result.output
+    html = tmp_path / "report.html"
+    assert html.is_file()
+    assert (tmp_path / "report.json").is_file()
+    assert html.stat().st_mode & 0o777 == 0o600
+    assert opened_reports == [html.resolve().as_uri()]
+    assert opened_reports[0].startswith("file:")
+
+
+def test_no_open_and_json_only_do_not_launch_a_browser(tmp_path: Path, opened_reports: list[str]) -> None:
+    destination = tmp_path / "out"
+    skipped = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "hardened_org.json"),
+            "--format",
+            "html",
+            "--out",
+            str(destination),
+            "--fail-on",
+            "none",
+            "--no-open",
+        ],
+    )
+    assert skipped.exit_code == 0, skipped.output
+    assert (destination / "report.html").is_file()
+    assert opened_reports == []
+    json_only = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "hardened_org.json"),
+            "--format",
+            "json",
+            "--out",
+            str(tmp_path / "one.json"),
+            "--fail-on",
+            "none",
+        ],
+    )
+    assert json_only.exit_code == 0
+    assert opened_reports == []
+
+
+def test_a_missing_browser_warns_and_keeps_the_exit_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    page = tmp_path / "report.html"
+    page.write_text("<!DOCTYPE html><title>sfsec</title>", encoding="utf-8")
+
+    def boom(url: str, new: int = 0, autoraise: bool = True) -> bool:
+        del url, new, autoraise
+        raise webbrowser.Error("no browser")
+
+    monkeypatch.setattr("sfsec.cli.webbrowser.open", boom)
+    assert open_html_report(page) is False
+
+    def closed(url: str, new: int = 0, autoraise: bool = True) -> bool:
+        del url, new, autoraise
+        return False
+
+    monkeypatch.setattr("sfsec.cli.webbrowser.open", closed)
+    assert open_html_report(page) is False
+    destination = tmp_path / "out"
+    result = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "hardened_org.json"),
+            "--format",
+            "html",
+            "--out",
+            str(destination),
+            "--fail-on",
+            "none",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "warning: could not open" in result.stderr
+    assert "report.html" in result.stderr
+    assert "access_token" not in result.stderr

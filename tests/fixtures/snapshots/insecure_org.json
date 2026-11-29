@@ -6012,6 +6012,12 @@
           "ParentId": "0PSGUEST0000001",
           "SetupEntityId": "300FLOW00000001",
           "SetupEntityType": "FlowDefinition"
+        },
+        {
+          "Id": "0J0PAGE00000001",
+          "ParentId": "0PSGUEST0000001",
+          "SetupEntityId": "066000000000099",
+          "SetupEntityType": "ApexPage"
         }
       ],
       "source": "rest",
@@ -7694,6 +7700,12 @@
           "Id": "066000000000001",
           "Markup": "<apex:page action=\"{!init}\">\n  <apex:outputText escape=\"false\" value=\"{!account.Name}\" />\n  <!-- <apex:outputText escape=\"false\" value=\"{!ignored}\" /> -->\n  <script>\n    var encoded = '{!JSENCODE(account.Name)}';\n    var raw = '{!account.Name}';\n  </script>\n</apex:page>\n",
           "Name": "Hello"
+        },
+        {
+          "ApiVersion": "62.0",
+          "Id": "066000000000099",
+          "Markup": "<apex:page controller=\"Leak\"><apex:outputText value=\"guest\" /></apex:page>",
+          "Name": "GuestLeak"
         },
         {
           "ApiVersion": "20.0",

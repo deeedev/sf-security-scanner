@@ -49,7 +49,7 @@ body {
   color: var(--ink);
   font: 15px/1.5 "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
 }
-main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+main { max-width: 1280px; margin: 0 auto; padding: 32px 20px 64px; }
 header.top { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 24px; }
 h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.02em; }
 h2 { font-size: 18px; margin: 0 0 12px; }
@@ -77,15 +77,38 @@ p { margin: 0 0 10px; }
 .bar-medium, .swatch.medium { background: var(--medium); }
 .bar-low, .swatch.low { background: var(--low); }
 .bar-info, .swatch.info { background: var(--info); }
-.legend { display: flex; flex-wrap: wrap; gap: 12px 18px; list-style: none; padding: 0; margin: 0; }
-.legend li { display: flex; align-items: center; gap: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 12px; list-style: none; padding: 0; margin: 0; }
+.legend li { display: flex; align-items: center; }
+.legend button, .views button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.legend button { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .cards li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .card-grade { float: right; font-weight: 650; color: var(--accent); }
 .cards strong { display: block; font-size: 22px; }
+.score-legend {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+}
+.score-legend strong { color: var(--ink); }
 section { margin-top: 28px; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 12px; }
+.views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.views button { border-color: var(--line); background: var(--card); }
+.views button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 select, input[type="search"] {
   background: var(--card);
@@ -96,10 +119,26 @@ select, input[type="search"] {
   font: inherit;
   min-width: 160px;
 }
-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.review { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(340px, 1fr); gap: 16px; align-items: start; }
+.review-list { max-height: calc(100vh - 180px); overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.review-detail {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 16px 8px;
+  box-shadow: var(--shadow);
+}
+table { width: 100%; border-collapse: collapse; background: var(--card); }
+.review-list table { border: 0; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+th { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; background: var(--card); }
 tr[hidden] { display: none; }
+tr.is-selected { background: var(--track); }
+tr[data-finding] { cursor: pointer; }
 .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 .pill.critical { background: var(--critical); }
 .pill.high { background: var(--high); }
@@ -109,19 +148,27 @@ tr[hidden] { display: none; }
 @media (prefers-color-scheme: dark) {
   .pill { color: #14181f; }
 }
+.js .review-list details > *:not(summary) { display: none; }
 details summary { cursor: pointer; font-weight: 600; }
 details p, details ul, details pre { margin-top: 8px; }
 pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); padding: 10px; border-radius: 8px; font-size: 12px; }
 code { font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
 a { color: var(--accent); }
-.meta { width: 100%; }
-.meta th { width: 180px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--muted); }
+.meta { width: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.meta th { width: 180px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--muted); position: static; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .summary { grid-template-columns: 1fr; }
+  .review { grid-template-columns: 1fr; }
+  .review-list { max-height: 42vh; }
+  .review-detail { position: static; max-height: none; }
+}
 @media print {
   body { background: #fff; color: #000; }
-  .filters, .no-print { display: none !important; }
+  .filters, .views, .review-detail, .no-print { display: none !important; }
   main { max-width: none; padding: 0; }
   .summary, .cards li, table, pre { box-shadow: none; }
+  .review, .review-list { display: block; max-height: none; overflow: visible; }
   details, details > * { display: block !important; }
   a { color: #000; text-decoration: none; }
   tr, .cards li { break-inside: avoid; }
@@ -167,15 +214,16 @@ a { color: var(--accent); }
         <div class="stat"><strong>{{ coverage_label }}</strong><span class="muted">Coverage</span></div>
         {% endif %}
         <div class="stat"><strong>{{ severity_total }}</strong><span class="muted">Findings</span></div>
+        <div class="stat"><strong>{{ passed }}</strong><span class="muted">Passed</span></div>
       </div>
       <div class="bar" role="img" aria-label="Findings by severity">
         {% for item in severities %}
         <span class="bar-{{ item.name }}" style="width: {{ item.width }}%"></span>
         {% endfor %}
       </div>
-      <ul class="legend">
+      <ul class="legend" id="severity-legend">
         {% for item in severities %}
-        <li><span class="swatch {{ item.name }}"></span> {{ item.name }} {{ item.count }}</li>
+        <li><button type="button" data-severity="{{ item.name }}"><span class="swatch {{ item.name }}"></span> {{ item.name }} {{ item.count }}</button></li>
         {% endfor %}
       </ul>
       {% if coverage_low %}
@@ -184,42 +232,16 @@ a { color: var(--accent); }
     </div>
   </section>
 
-  {% if show_security %}
-  <section id="categories">
-    <h2>Security category scores</h2>
-    {% if categories %}
-    <ul class="cards">
-      {% for card in categories %}
-      <li>
-        <span class="card-grade">{{ card.grade }}</span>
-        <strong>{{ card.score }}</strong>
-        <span>{{ card.name }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted">No category scores.</p>
-    {% endif %}
-  </section>
-  {% endif %}
-
-  {% if health_categories %}
-  <section id="platform-health">
-    <h2>Platform Health</h2>
-    <ul class="cards">
-      {% for card in health_categories %}
-      <li>
-        <span class="card-grade">{{ card.grade }}</span>
-        <strong>{{ card.score }}</strong>
-        <span>{{ card.name }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-
   <section id="findings">
-    <h2>Findings</h2>
+    <h2>Review</h2>
+    <p class="muted">Select a row to read the gap, severity, evidence, and feedback. Up and Down move. Slash focuses search.</p>
+    <div class="views" id="review-views">
+      <button type="button" data-status="FAIL" aria-pressed="false">Findings {{ review_counts.fail }}</button>
+      <button type="button" data-status="NOT_EVALUATED" aria-pressed="false">Gaps {{ review_counts.gap }}</button>
+      <button type="button" data-status="ERROR" aria-pressed="false">Errors {{ review_counts.error }}</button>
+      <button type="button" data-status="SUPPRESSED" aria-pressed="false">Suppressed {{ review_counts.suppressed }}</button>
+      <button type="button" data-status="all" aria-pressed="true">All</button>
+    </div>
     <div class="filters">
       <div>
         <label for="filter-severity">Severity</label>
@@ -255,6 +277,8 @@ a { color: var(--accent); }
           <option value="all">All statuses</option>
           <option value="FAIL">Fail</option>
           <option value="SUPPRESSED">Suppressed</option>
+          <option value="NOT_EVALUATED">Not evaluated</option>
+          <option value="ERROR">Error</option>
         </select>
       </div>
       <div>
@@ -262,80 +286,146 @@ a { color: var(--accent); }
         <input id="filter-search" type="search" placeholder="Rule, text, or id">
       </div>
     </div>
+    <p id="review-count" class="muted"></p>
     <p id="filter-empty" hidden>No findings match the filters.</p>
-    {% if has_findings %}
-    <table>
-      <thead>
-        <tr>
-          <th>Severity</th>
-          <th>Rule</th>
-          <th>Finding</th>
-          <th>Category</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for finding in findings %}
-        <tr data-finding data-module="{{ finding.module }}" data-severity="{{ finding.severity }}" data-category="{{ finding.category }}" data-status="{{ finding.status }}" data-text="{{ finding.search }}">
-          <td><span class="pill {{ finding.severity }}">{{ finding.severity }}</span></td>
-          <td><code>{{ finding.rule_id }}</code></td>
-          <td>
-            <details>
-              <summary>{{ finding.title }}</summary>
-              <p>{{ finding.summary }}</p>
-              <h3>Description</h3>
-              <p>{{ finding.description }}</p>
-              <h3>Risk</h3>
-              <p>{{ finding.risk }}</p>
-              <h3>Remediation</h3>
-              <p>{{ finding.remediation }}</p>
-              <h3>Affected</h3>
-              {% if finding.affected %}
-              <ul>
-                {% for item in finding.affected %}
-                <li>{{ item.type }} <code>{{ item.id }}</code> {{ item.name }} {% if item.detail %}— {{ item.detail }}{% endif %}</li>
-                {% endfor %}
-              </ul>
-              {% else %}
-              <p class="muted">No affected items.</p>
-              {% endif %}
-              <h3>Evidence</h3>
-              <pre>{{ finding.evidence }}</pre>
-              <h3>References</h3>
-              {% if finding.references or finding.plain_references %}
-              <ul>
-                {% for link in finding.references %}
-                <li><a href="{{ link }}">{{ link }}</a></li>
-                {% endfor %}
-                {% for link in finding.plain_references %}
-                <li>{{ link }}</li>
-                {% endfor %}
-              </ul>
-              {% else %}
-              <p class="muted">No references.</p>
-              {% endif %}
-              <p class="muted">Fingerprint <code>{{ finding.fingerprint }}</code></p>
-            </details>
-          </td>
-          <td>{{ finding.category }}</td>
-          <td>{{ finding.status }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    {% if has_reviews %}
+    <div class="review" id="review">
+      <div class="review-list">
+        <table>
+          <thead>
+            <tr>
+              <th>Severity</th>
+              <th>Rule</th>
+              <th>Finding</th>
+              <th>Category</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in reviews %}
+            <tr data-finding tabindex="-1" data-module="{{ item.module }}" data-severity="{{ item.severity }}" data-category="{{ item.category }}" data-status="{{ item.status }}" data-text="{{ item.search }}">
+              <td><span class="pill {{ item.severity }}">{{ item.severity }}</span></td>
+              <td><code>{{ item.rule_id }}</code></td>
+              <td>
+                <details>
+                  <summary>{{ item.title }}</summary>
+                  <p>{{ item.summary }}</p>
+                  {% if item.gap %}
+                  <h3>{{ item.gap_label }}</h3>
+                  <p>{{ item.gap }}</p>
+                  {% endif %}
+                  <h3>Severity</h3>
+                  <p><span class="pill {{ item.severity }}">{{ item.severity }}</span> {{ item.status }} · {{ item.category }}</p>
+                  <h3>Evidence</h3>
+                  {% if item.kind == "finding" %}
+                  <pre>{{ item.evidence }}</pre>
+                  {% else %}
+                  <p>{{ item.evidence }}</p>
+                  {% endif %}
+                  <h3>Feedback</h3>
+                  {% if item.remediation %}
+                  <p>{{ item.remediation }}</p>
+                  {% else %}
+                  <p class="muted">No feedback.</p>
+                  {% endif %}
+                  {% if item.suppression_reason %}
+                  <p class="muted">Suppressed: {{ item.suppression_reason }}</p>
+                  {% endif %}
+                  <h3>Description</h3>
+                  <p>{{ item.description }}</p>
+                  <h3>Risk</h3>
+                  <p>{{ item.risk }}</p>
+                  <h3>Affected</h3>
+                  {% if item.affected %}
+                  <ul>
+                    {% for affected in item.affected %}
+                    <li>{{ affected.type }} <code>{{ affected.id }}</code> {{ affected.name }} {% if affected.detail %}— {{ affected.detail }}{% endif %}</li>
+                    {% endfor %}
+                  </ul>
+                  {% else %}
+                  <p class="muted">No affected items.</p>
+                  {% endif %}
+                  <h3>References</h3>
+                  {% if item.references or item.plain_references %}
+                  <ul>
+                    {% for link in item.references %}
+                    <li><a href="{{ link }}">{{ link }}</a></li>
+                    {% endfor %}
+                    {% for link in item.plain_references %}
+                    <li>{{ link }}</li>
+                    {% endfor %}
+                  </ul>
+                  {% else %}
+                  <p class="muted">No references.</p>
+                  {% endif %}
+                  {% if item.fingerprint %}
+                  <p class="muted">Fingerprint <code>{{ item.fingerprint }}</code></p>
+                  {% endif %}
+                </details>
+              </td>
+              <td>{{ item.category }}</td>
+              <td>{{ item.status }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <aside id="review-detail" aria-live="polite">
+        <p class="muted">Select a row. The gap, severity, evidence, and feedback appear here.</p>
+      </aside>
+    </div>
     {% else %}
     <p>No findings.</p>
     {% endif %}
   </section>
 
+  {% if show_security %}
+  <section id="categories">
+    <h2>Security category scores</h2>
+    <p class="score-legend"><strong>0–100</strong> is the category score. The letter is the grade: <strong>A</strong> 90+, <strong>B</strong> 80+, <strong>C</strong> 70+, <strong>D</strong> 60+, <strong>F</strong> below 60.</p>
+    {% if categories %}
+    <ul class="cards">
+      {% for card in categories %}
+      <li>
+        <span class="card-grade">{{ card.grade }}</span>
+        <strong>{{ card.score }}</strong>
+        <span>{{ card.name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No category scores.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if health_categories %}
+  <section id="platform-health">
+    <h2>Platform Health</h2>
+    <p class="score-legend"><strong>0–100</strong> is the category score. The letter is the grade: <strong>A</strong> 90+, <strong>B</strong> 80+, <strong>C</strong> 70+, <strong>D</strong> 60+, <strong>F</strong> below 60.</p>
+    <ul class="cards">
+      {% for card in health_categories %}
+      <li>
+        <span class="card-grade">{{ card.grade }}</span>
+        <strong>{{ card.score }}</strong>
+        <span>{{ card.name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <section id="not-evaluated">
     <h2>Not evaluated</h2>
     {% if not_evaluated %}
-    <ul>
-      {% for item in not_evaluated %}
-      <li><code>{{ item.rule_id }}</code> — {{ item.reason }}</li>
-      {% endfor %}
-    </ul>
+    <details>
+      <summary>{{ not_evaluated|length }} rules did not run</summary>
+      <ul>
+        {% for item in not_evaluated %}
+        <li><code>{{ item.rule_id }}</code> — {{ item.reason }}</li>
+        {% endfor %}
+      </ul>
+    </details>
     {% else %}
     <p class="muted">Every selected rule was evaluated.</p>
     {% endif %}

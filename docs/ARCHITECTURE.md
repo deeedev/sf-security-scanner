@@ -129,9 +129,13 @@ JSON (`report/json_report.py`) is the canonical model: sorted keys, stable
 result order. HTML, SARIF, CSV, Markdown, and the console are derived from
 that model.
 
-- HTML is one file. CSS is inline. One static script filters the table.
-  Rows expand with `<details>`. Jinja autoescape is on. The script hash is
-  in the content-security policy. There is no CDN.
+- HTML is one file. CSS is inline. One static script filters the review
+  list and shows the selected row's gap, severity, evidence, and remediation.
+  Rows also expand with `<details>` when scripting is off or the page is
+  printed. Jinja autoescape is on. The script hash and the stylesheet hash
+  are in the content-security policy. There is no CDN and no network call.
+  `scan` and `analyze` open the file in the local browser unless `--no-open`
+  is set. JSON remains the model the page is rendered from.
 - SARIF 2.1.0 puts one driver rule per rule id and one result per `FAIL`
   finding. `CODE-*` findings get an SFDX `physicalLocation` and a line
   number. `security-severity` is a string score. Tests validate the file
@@ -143,7 +147,8 @@ that model.
 
 `analyze --out` may be one file when its suffix matches the only file
 format. Otherwise it is a directory. `scan --out` is always a directory.
-The default path is `./sfsec-report-<orgid>-<timestamp>`.
+The default scan directory is `./sfsec-report-<orgid>-<timestamp>`.
+Default formats for `scan` and `analyze` are console, JSON, and HTML.
 
 ## What this tree does not do
 

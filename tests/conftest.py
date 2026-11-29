@@ -39,3 +39,17 @@ def _write_snapshot_fixtures() -> None:
 def session_token() -> str:
     """A session-shaped token that is not written as one literal in this file."""
     return "00D" + ("B" * 12) + "!runtimeSecretValue"
+
+
+@pytest.fixture(autouse=True)
+def opened_reports(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record browser opens and do not launch a real browser from the suite."""
+    opened: list[str] = []
+
+    def fake_open(url: str, new: int = 0, autoraise: bool = True) -> bool:
+        del new, autoraise
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr("sfsec.cli.webbrowser.open", fake_open)
+    return opened

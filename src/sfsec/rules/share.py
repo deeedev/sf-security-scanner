@@ -11,6 +11,10 @@ from sfsec.rules.support import as_records, experience_active, failed, sensitive
 
 _OWD = ("https://help.salesforce.com/s/articleView?id=sf.security_sharing_owd_about.htm&type=5",)
 _RULES = ("https://help.salesforce.com/s/articleView?id=sf.security_about_sharing_rules.htm&type=5",)
+_GUEST_SHARE = ("https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5",)
+_GUEST_RECORD = (
+    "https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5",
+)
 _ORG_DEFAULTS = {
     "DefaultAccountAccess": "Account",
     "DefaultContactAccess": "Contact",
@@ -108,15 +112,28 @@ def check_custom_external(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.CRITICAL,
     requires=("sharing_rules",),
     description=(
-        "A sharing rule shared to guest users is critical. allPartnerUsers or allCustomerPortalUsers is medium. "
-        "allInternalUsers with Edit on a sensitive object is low."
+        "A guest user sharing rule with no criteria shares every record of that object and is critical. "
+        "Guest sharing above Read is high. A criteria-based Read rule on a sensitive object is medium. "
+        "A criteria-based Read rule on any other object is the supported way to publish records and is not "
+        "a finding. allPartnerUsers or allCustomerPortalUsers is medium. allInternalUsers with Edit on a "
+        "sensitive object is low. Mandiant's AuraInspector shows the effect of the unbounded case from "
+        "outside the org: a guest Aura request lists the records those rules already grant. The repository "
+        "is https://github.com/google/aura-inspector and the write-up is "
+        "https://cloud.google.com/blog/topics/threat-intelligence/auditing-salesforce-aura-data-exposure/. "
+        "This check does not call the endpoint."
     ),
-    risk="These rules grant access to people the record owner did not choose, including unauthenticated guest users.",
+    risk=(
+        "A guest user sharing rule grants Read to anyone who can open the site, for every record that matches "
+        "its criteria. With no criteria, that is every record. Guest org-wide defaults stay Private, so this "
+        "rule is the only supported way to publish a record."
+    ),
     remediation=(
-        "Open Setup > Security > Sharing Settings and open the sharing rule. "
-        "Remove guest, all-partner, and all-customer targets. Narrow an all-internal edit rule to a group."
+        "Open Setup > Security > Sharing Settings and open the guest user sharing rule. "
+        "Add criteria that match only the records the site must show, keep access at Read, and do not use "
+        "a guest rule for Account, Contact, or another sensitive object unless that exposure is intentional. "
+        "Remove all-partner and all-customer targets. Narrow an all-internal edit rule to a group."
     ),
-    references=_RULES,
+    references=(*_RULES, *_GUEST_SHARE, *_GUEST_RECORD),
     tags=("sharing",),
 )
 def check_sharing_rules(ctx: RuleContext) -> RuleOutcome:
@@ -218,10 +235,18 @@ def _access_finding(rule_id: str, name: str, kind: str, external: bool, high: bo
 
 def _rule_rows(parent: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    saw_parent = False
     for key in _LISTS:
-        rows.extend(as_records(parent.get(key)))
-    if "sharedTo" in parent and parent not in rows:
-        rows.append(parent)
+        for record in as_records(parent.get(key)):
+            if record is parent:
+                saw_parent = True
+            copied = dict(record)
+            copied["_source"] = key
+            rows.append(copied)
+    if "sharedTo" in parent and not saw_parent:
+        copied = dict(parent)
+        copied["_source"] = "rule"
+        rows.append(copied)
     return rows
 
 
@@ -233,14 +258,44 @@ def _rule_issue(
     flags = _shared_flags(rule_row.get("sharedTo"))
     access = _access_kind(str(rule_row.get("accessLevel") or ""))
     sobject = _rule_object(parent, rule_row)
-    if "guestuser" in flags:
-        return Severity.CRITICAL, "guest users"
+    if rule_row.get("_source") == "sharingGuestRules" or "guestuser" in flags:
+        return _guest_share_issue(rule_row, access, sobject, sensitive)
     if "allpartnerusers" in flags or "allcustomerportalusers" in flags:
         audience = "all partner users" if "allpartnerusers" in flags else "all customer portal users"
         return Severity.MEDIUM, audience
     if "allinternalusers" in flags and access in _EDIT_ACCESS and sobject.lower() in sensitive:
         return Severity.LOW, f"edit on {sobject} to all internal users"
     return None
+
+
+def _guest_share_issue(
+    rule_row: dict[str, Any],
+    access: str,
+    sobject: str,
+    sensitive: set[str],
+) -> tuple[Severity, str] | None:
+    """A criteria-based Read rule is how a site publishes records to guests.
+
+    No criteria means every record. Access above Read is outside the guest sharing
+    maximum. A criteria-based Read rule on a sensitive object still needs a review.
+    The same rule on any other object is not a finding.
+    """
+    if not _has_criteria(rule_row):
+        return Severity.CRITICAL, "unbounded guest user sharing"
+    if access in _EDIT_ACCESS:
+        return Severity.HIGH, "guest user sharing above Read"
+    if sobject.lower() in sensitive:
+        return Severity.MEDIUM, f"guest user sharing on {sobject}"
+    return None
+
+
+def _has_criteria(rule_row: dict[str, Any]) -> bool:
+    items = rule_row.get("criteriaItems")
+    if isinstance(items, dict):
+        return bool(items)
+    if isinstance(items, list):
+        return any(isinstance(item, dict) and item for item in items)
+    return False
 
 
 def _shared_flags(value: Any) -> set[str]:

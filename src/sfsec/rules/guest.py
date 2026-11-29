@@ -13,6 +13,46 @@ from sfsec.engine.rule import RuleContext, RuleOutcome, build_finding, registere
 from sfsec.rules.support import done, failed, granted_names, one, permset_label, sensitive_names, skip
 
 _REFERENCE = ("https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5",)
+_GUEST_RECORD = (
+    "https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5",
+)
+_GUEST_PERMS = (
+    "https://help.salesforce.com/s/articleView?id=release-notes.rn_experiences_guest_user_license_update.htm"
+    "&language=en_US&release=236&type=5",
+)
+_GUEST_SHARE = ("https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5",)
+_SHARING_KEYWORD = (
+    "https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_keywords_sharing.htm",
+)
+_AURA_NOTE = (
+    "Mandiant's public AuraInspector audits that guest context from outside the org. "
+    "The Aura endpoint returns records the guest profile and guest sharing rules already allow, "
+    "and it can list every record when that access is unbounded. The repository is "
+    "https://github.com/google/aura-inspector and the write-up is "
+    "https://cloud.google.com/blog/topics/threat-intelligence/auditing-salesforce-aura-data-exposure/. "
+    "This check does not call the endpoint."
+)
+_PAGE_ATTR = re.compile(r"""(?is)\b(controller|extensions)\s*=\s*["']([^"']+)["']""")
+_PAGE_COMMENT = re.compile(r"(?s)<!--.*?-->")
+_PLATFORM_PAGES = frozenset(
+    {
+        "bandwidthexceeded",
+        "communitieslanding",
+        "communitieslogin",
+        "communitiesselfreg",
+        "communitiesselfregconfirm",
+        "communitiestemplate",
+        "exception",
+        "filenotfound",
+        "forgotpassword",
+        "forgotpasswordconfirm",
+        "inmaintenance",
+        "sitelogin",
+        "siteregister",
+        "siteregisterconfirm",
+        "underconstruction",
+    }
+)
 _PII = re.compile(r"(?i)(email|phone|mobilephone|birthdate|ssn|socialsecurity|passport|taxid|nationalid)(__c)?$")
 _LOOKUP = re.compile(r"(?i)viewall.*(lookup|foreignkey|recordname)")
 _DANGEROUS = {
@@ -76,28 +116,36 @@ def check_guest_inventory(ctx: RuleContext) -> RuleOutcome:
 
 @rule(
     id="GUEST-002",
-    title="Guest users can access objects",
+    title="Guest object access is broader than least privilege",
     category="Guest Access",
-    severity=Severity.CRITICAL,
+    severity=Severity.HIGH,
     requires=("object_permissions", "permission_sets", "users", "permission_set_assignments"),
     description=(
-        "One finding per guest permission set and object. View All or Modify All "
-        "on any object is critical, create/edit/delete on any object is critical, "
-        "and read on a sensitive object is high. A guest profile counts when any "
-        "active guest user or any active site or network exists. Any other permission "
-        "set counts only when an active guest user holds it."
+        "One finding per guest permission set and object. Read on an object that is not "
+        "in sensitive_objects is expected for a public site and is not a finding. Create "
+        "on an object that is not sensitive is the allowed public-form permission and is "
+        "not a finding. Read or create on a sensitive object is medium. Edit or delete "
+        "is high. View All Records or Modify All Records is critical. Salesforce allows "
+        "guest users read and create only, and forbids view all, modify all, edit, and "
+        "delete. A guest profile counts when any active guest user or any active site or "
+        "network exists. Any other permission set counts only when an active guest user holds it. " + _AURA_NOTE
     ),
     risk=(
-        "Guest users are unauthenticated. Object permissions on that profile are "
-        "reachable by anyone who can open the Experience Cloud site."
+        "Guest users are unauthenticated and share one profile per site. View All or Modify All "
+        "ignores the private guest org-wide default, so a public Aura request can list every "
+        "record of that object. Edit and delete are outside the permissions Salesforce allows "
+        "on a guest user. Read or create on Account, Contact, or another sensitive object is "
+        "broader than a public page usually needs, but it still depends on a guest sharing rule "
+        "before a record is visible."
     ),
     remediation=(
         "Open Setup > Digital Experiences > All Sites, then Workspaces > Administration "
-        "> Members, and open the guest user profile. Remove object permissions so "
-        "guests have no create, edit, delete, view-all, or modify-all rights, and no "
-        "read on sensitive objects such as Account or Contact."
+        "> Members, and open the guest user profile. Remove View All, Modify All, Edit, and "
+        "Delete on every object. Keep Read, and Create where a public form needs it, only on "
+        "objects the site must show. Prefer no access on Account, Contact, Lead, Case, "
+        "Opportunity, and User unless a criteria-based guest sharing rule is also reviewed."
     ),
-    references=_REFERENCE,
+    references=(*_REFERENCE, *_GUEST_RECORD, *_GUEST_PERMS, *_GUEST_SHARE),
     tags=("guest", "sharing"),
 )
 def check_guest_objects(ctx: RuleContext) -> RuleOutcome:
@@ -220,19 +268,22 @@ def check_guest_powerful(ctx: RuleContext) -> RuleOutcome:
     description=(
         "Apex classes granted to a guest profile. without sharing is critical. "
         "An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high. "
-        "A guest profile counts when any active guest user or any active site or network exists. "
-        "Any other set counts only when an active guest user holds it."
+        "A class that declares with sharing or inherited sharing is not a finding, including one "
+        "the site calls from a Lightning component. A guest profile counts when any active guest "
+        "user or any active site or network exists. Any other set counts only when an active guest "
+        "user holds it. " + _AURA_NOTE
     ),
     risk=(
-        "Guest-callable Apex runs for anyone who can open the site. without sharing ignores record security "
-        "inside that class."
+        "Guest-callable Apex runs for anyone who can open the site. without sharing ignores the "
+        "private guest org-wide default inside that class. Salesforce requires with sharing on an "
+        "@AuraEnabled method a guest can run."
     ),
     remediation=(
         "Open the guest profile's Enabled Apex Class Access and remove classes that are without sharing or that expose "
-        "Aura and Remote Action methods. "
+        "Aura and Remote Action methods without a sharing keyword. "
         "Declare the class with sharing in Setup > Custom Code > Apex Classes."
     ),
-    references=_REFERENCE,
+    references=(*_REFERENCE, *_SHARING_KEYWORD),
     tags=("guest", "apex"),
 )
 def check_guest_apex(ctx: RuleContext) -> RuleOutcome:
@@ -413,13 +464,121 @@ def check_guest_flows(ctx: RuleContext) -> RuleOutcome:
     return failed(findings)
 
 
+@rule(
+    id="GUEST-009",
+    title="Guest profile can open a Visualforce page with an insecure controller",
+    category="Guest Access",
+    severity=Severity.CRITICAL,
+    requires=(
+        "setup_entity_access",
+        "visualforce_pages",
+        "apex_classes",
+        "permission_sets",
+        "users",
+        "permission_set_assignments",
+    ),
+    description=(
+        "Visualforce pages granted to a guest profile. A controller or extension that is without sharing "
+        "is critical. An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high. "
+        "A class that declares either keyword is not a finding. A page with no controller or extension is not "
+        "a finding. The platform pages Salesforce adds for login and errors are ignored. A Visualforce controller "
+        "does not need Enabled Apex Class Access, so GUEST-005 does not see it. AuraInspector discovers custom "
+        "controllers by reading apex://Class/ACTION$method out of the public page in "
+        "src/aura_helper.py get_custom_controllers "
+        "(https://github.com/google/aura-inspector/blob/main/src/aura_helper.py). "
+        "This check uses the page grant and the class body already in the snapshot. It does not request the site."
+    ),
+    risk=(
+        "A guest who can open the page runs its controller without a separate Apex class grant. without sharing "
+        "ignores the private guest org-wide default for that request."
+    ),
+    remediation=(
+        "Open the guest profile from Setup > Digital Experiences > All Sites and remove the page from Enabled "
+        "Visualforce Page Access, or declare the controller with sharing in Setup > Custom Code > Apex Classes. "
+        "Leave the platform login and error pages in place."
+    ),
+    references=(*_REFERENCE, *_SHARING_KEYWORD),
+    tags=("guest", "visualforce", "apex"),
+)
+def check_guest_pages(ctx: RuleContext) -> RuleOutcome:
+    """A platform page name is ignored. A controller whose body was not collected is skipped."""
+    guests = {permset["Id"]: permset for permset in ctx.guest_permission_sets() if permset.get("Id")}
+    pages = {
+        record["Id"]: record
+        for record in ctx.records("visualforce_pages")
+        if isinstance(record.get("Id"), str) and isinstance(record.get("Markup"), str)
+    }
+    classes = {
+        str(record.get("Name")).lower(): record
+        for record in ctx.records("apex_classes")
+        if isinstance(record.get("Name"), str) and isinstance(record.get("Body"), str)
+    }
+    findings = []
+    for row in ctx.records("setup_entity_access"):
+        if row.get("SetupEntityType") != "ApexPage" or row.get("ParentId") not in guests:
+            continue
+        page = pages.get(row.get("SetupEntityId"))
+        if page is None or str(page.get("Name") or "").lower() in _PLATFORM_PAGES:
+            continue
+        found = _page_issue(str(page.get("Markup") or ""), classes)
+        if found is None:
+            continue
+        controller, issue = found
+        label = permset_label(guests[row.get("ParentId")])
+        name = str(page.get("Name") or page["Id"])
+        findings.append(
+            build_finding(
+                registered("GUEST-009"),
+                summary=f"Guest permission set {label} can open {name} ({controller}, {issue})",
+                severity=Severity.CRITICAL if issue == "critical" else Severity.HIGH,
+                affected=[AffectedItem(type="ApexPage", id=str(page["Id"]), name=name, detail=controller)],
+                evidence={"total": 1, "controller": controller, "issue": issue, "parent_id": row.get("ParentId")},
+            )
+        )
+    return failed(findings)
+
+
+def page_controller_names(markup: str) -> list[str]:
+    """Controller and extension class names, ignoring an HTML comment."""
+    names: list[str] = []
+    for kind, value in _PAGE_ATTR.findall(_PAGE_COMMENT.sub(" ", markup)):
+        parts = [value.strip()] if kind.lower() == "controller" else [part.strip() for part in value.split(",")]
+        names.extend(part for part in parts if part)
+    return names
+
+
+def _page_issue(markup: str, classes: dict[str, dict[str, Any]]) -> tuple[str, str] | None:
+    """The first critical controller, or the first high one when none is critical."""
+    chosen: tuple[str, str] | None = None
+    for name in page_controller_names(markup):
+        apex = classes.get(name.lower())
+        if apex is None:
+            continue
+        issue = guest_apex_issue(clean_source(str(apex.get("Body") or "")))
+        if issue is None:
+            continue
+        controller = str(apex.get("Name") or name)
+        if issue == "critical":
+            return controller, issue
+        chosen = chosen or (controller, issue)
+    return chosen
+
+
 def _object_severity(perm: dict[str, Any], sobject: str, sensitive: set[str]) -> Severity | None:
+    """Least-privilege read or create is not a critical finding.
+
+    View All and Modify All ignore guest sharing. Edit and delete are outside the
+    permissions Salesforce leaves on a guest user. Read or create on a sensitive
+    object is a review finding. Read, and create on any other object, is expected.
+    """
     if as_true(perm.get("PermissionsViewAllRecords")) or as_true(perm.get("PermissionsModifyAllRecords")):
         return Severity.CRITICAL
-    if any(as_true(perm.get(key)) for key in ("PermissionsCreate", "PermissionsEdit", "PermissionsDelete")):
-        return Severity.CRITICAL
-    if as_true(perm.get("PermissionsRead")) and sobject.lower() in sensitive:
+    if any(as_true(perm.get(key)) for key in ("PermissionsEdit", "PermissionsDelete")):
         return Severity.HIGH
+    if sobject.lower() in sensitive and (
+        as_true(perm.get("PermissionsRead")) or as_true(perm.get("PermissionsCreate"))
+    ):
+        return Severity.MEDIUM
     return None
 
 
