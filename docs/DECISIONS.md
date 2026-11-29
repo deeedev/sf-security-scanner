@@ -495,9 +495,11 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   The collector asks for both. When only `ProtocolMismatch` is present it
   copies that value onto `DisableProtocolSecurity` so NET-003 still reads
   one field. The missing metadata name stays in `missing_fields`.
-- A SOAP response whose body is a Fault is raised as `SalesforceApiError`
+- An HTTP error whose body is a SOAP Fault is raised as `SalesforceApiError`
   with the fault code and faultstring, before retry logic. The raw envelope
-  is not stored on the dataset. `listMetadata` of `ConnectedApp` on this
-  Dev Hub returns `UNKNOWN_EXCEPTION`. That stays a dataset `error`, which
-  makes INTEG-004 and INTEG-005 `NOT_EVALUATED`. Connected apps cannot be
-  created here, so those rules cannot be seeded.
+  is not stored on the dataset. A 200 JSON body is never parsed as SOAP:
+  `ObjectPermissions` describe includes the picklist label "Product Fault
+  Code". `listMetadata` of `ConnectedApp` on this Dev Hub returns
+  `UNKNOWN_EXCEPTION`. That stays a dataset `error`, which makes INTEG-004
+  and INTEG-005 `NOT_EVALUATED`. Connected apps cannot be created here, so
+  those rules cannot be seeded.

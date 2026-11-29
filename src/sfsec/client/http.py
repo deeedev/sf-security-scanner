@@ -432,13 +432,21 @@ def _assert_select(soql: str) -> None:
 
 
 def _soap_fault_error(response: httpx.Response) -> SalesforceApiError | None:
-    """Turn a SOAP Fault into a short API error before the body is retried or stored."""
+    """Turn an HTTP error that is a SOAP Fault into a short API error.
+
+    Successful JSON is left alone. ObjectPermissions describe contains the
+    picklist label "Product Fault Code", which is not a SOAP fault.
+    """
+    if response.status_code < 400:
+        return None
     raw = response.content or b""
-    if b"Fault" not in raw and b"faultstring" not in raw.lower():
+    if not raw.lstrip().startswith(b"<"):
         return None
     try:
         parse_soap_response(raw)
     except SalesforceApiError as exc:
+        if exc.error_code == "SOAP_PARSE":
+            return None
         return SalesforceApiError(exc.status, exc.error_code, scrub_text(exc.message))
     except Exception:
         return None

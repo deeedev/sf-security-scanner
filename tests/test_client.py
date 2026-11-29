@@ -306,6 +306,21 @@ def test_soap_http_fault_is_a_short_api_error() -> None:
     assert "000000000-0000" in caught.value.message
 
 
+def test_json_containing_the_word_fault_is_still_json() -> None:
+    """A describe picklist label such as Product Fault Code must not become a SOAP error."""
+    with respx.mock(assert_all_called=False) as router:
+        router.get(url__regex=r"https://example\.test/.*").mock(
+            return_value=httpx.Response(
+                200,
+                json={"fields": [{"name": "Id", "label": "Product Fault Code"}]},
+            )
+        )
+        client = _client()
+        payload = client.describe("ObjectPermissions")
+        client.close()
+    assert payload["fields"][0]["label"] == "Product Fault Code"
+
+
 def test_soap_parsing_single_and_repeated_children() -> None:
     single = parse_soap_response((FIXTURES / "soap_ip_ranges.xml").read_bytes())
     records = read_records(single)
