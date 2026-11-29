@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
-from sfsec.analyzers.apex import guest_apex_issue, has_entry_point, sharing_kind
+from sfsec.analyzers.apex import guest_apex_issue, has_entry_point, is_test_class, sharing_kind
+from sfsec.analyzers.limits import MAX_SOURCE_CHARS
 from sfsec.analyzers.patterns import (
     crud_hits,
     crypto_hits,
@@ -16,6 +18,7 @@ from sfsec.analyzers.patterns import (
     soql_injection_hits,
     visualforce_hits,
 )
+from sfsec.analyzers.secrets import find_secrets
 from sfsec.analyzers.source_cleaner import clean_source, line_of
 
 ROOT = Path(__file__).parent / "fixtures" / "source"
@@ -66,6 +69,11 @@ def test_soql_injection_samples() -> None:
     assert not soql_injection_hits(_read("apex/injection_comment.cls"))
     assert not soql_injection_hits(_read("apex/safe.cls"))
     assert soql_injection_hits(_read("apex/leak.cls"))
+    assert soql_injection_hits(_read("apex/injection_multiline.cls"))
+    assert soql_injection_hits(_read("apex/injection_quoted_test.cls"))
+    assert not is_test_class(_read("apex/injection_quoted_test.cls"))
+    assert not is_test_class(_read("apex/injection_comment.cls"))
+    assert is_test_class(_read("apex/injection_test.cls"))
 
 
 def test_crud_debug_crypto_http_id_and_redirect_samples() -> None:
@@ -114,3 +122,18 @@ def test_visualforce_and_dom_samples() -> None:
     assert any(hit["kind"] == "lwc:dom" and hit["severity"] == "medium" for hit in combined)
     assert dom_hits(_read("aura/vulnerable.cmp"), language="markup")
     assert not dom_hits(_read("aura/safe.cmp"), language="markup")
+
+
+def test_analyzers_skip_oversized_bodies_and_finish_a_pathological_one() -> None:
+    huge = "public " * (MAX_SOURCE_CHARS // 7 + 2)
+    assert len(huge) > MAX_SOURCE_CHARS
+    assert soql_injection_hits(huge) == []
+    assert find_secrets(huge) == []
+    payload = ("@Annotate( " + ("a" * 40) + " public ") * 3600
+    assert 180_000 <= len(payload) <= 250_000
+    started = time.perf_counter()
+    soql_injection_hits(payload)
+    crud_hits(payload)
+    debug_hits(payload)
+    find_secrets(payload)
+    assert time.perf_counter() - started < 2

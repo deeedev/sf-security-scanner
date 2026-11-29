@@ -7,10 +7,22 @@
       "records": [
         {
           "ApiVersion": "40.0",
-          "Body": "public without sharing class Leak {\n    @AuraEnabled\n    public static String go(String name) {\n        String password = 'hunter2secret';\n        String access = 'AKIAEXAMPLEKEY000000';\n        String q = 'SELECT Id FROM Account WHERE Name = \\'' + name + '\\'';\n        List<Account> rows = Database.query(q);\n        Account blank = [SELECT Id FROM Account WHERE Name = :name];\n        insert blank;\n        System.debug(password);\n        Blob digest = Crypto.generateDigest('MD5', Blob.valueOf(name));\n        HttpRequest req = new HttpRequest();\n        req.setEndpoint('http://plain.example.test/hook');\n        Id hardcoded = '001000000000001';\n        String next = ApexPages.currentPage().getParameters().get('url');\n        PageReference target = new PageReference(next);\n        return target.getUrl();\n    }\n}\n",
+          "Body": "public without sharing class Leak {\n    @AuraEnabled\n    public static String go(String name) {\n        String password = 'hunt***';\n        String access = 'AKIA***';\n        String q = 'SELECT Id FROM Account WHERE Name = \\'' + name + '\\'';\n        List<Account> rows = Database.query(q);\n        Account blank = [SELECT Id FROM Account WHERE Name = :name];\n        insert blank;\n        System.debug(password);\n        Blob digest = Crypto.generateDigest('MD5', Blob.valueOf(name));\n        HttpRequest req = new HttpRequest();\n        req.setEndpoint('http://plain.example.test/hook');\n        Id hardcoded = '001000000000001';\n        String next = ApexPages.currentPage().getParameters().get('url');\n        PageReference target = new PageReference(next);\n        return target.getUrl();\n    }\n}\n",
           "Id": "01pLEAK00000001",
           "Name": "Leak",
-          "Status": "Active"
+          "Status": "Active",
+          "secret_matches": [
+            {
+              "line": 4,
+              "masked": "hunt***",
+              "pattern": "assignment"
+            },
+            {
+              "line": 5,
+              "masked": "AKIA***",
+              "pattern": "aws_access_key"
+            }
+          ]
         }
       ],
       "source": "tooling",

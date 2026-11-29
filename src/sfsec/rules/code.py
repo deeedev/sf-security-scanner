@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sfsec.analyzers.apex import has_entry_point, issue_index, sharing_kind
+from sfsec.analyzers.apex import has_entry_point, is_test_class, issue_index, sharing_kind
 from sfsec.analyzers.patterns import (
     crud_hits,
     crypto_hits,
@@ -192,33 +192,45 @@ def check_crud(ctx: RuleContext) -> RuleOutcome:
     tags=("secrets",),
 )
 def check_secrets(ctx: RuleContext) -> RuleOutcome:
-    """Secrets are detected on raw source. The stored snippet is masked."""
+    """Use matches stored at collection. Scan the body only when that key is absent.
+
+    A present ``secret_matches`` list, including an empty one, is authoritative.
+    Fixtures collected before masking omit the key and are still scanned.
+    """
     units = source_units(ctx)
     if not units:
         return skip("source was not collected")
     findings = []
     for unit in units:
+        stored = _stored_matches(unit["record"])
         text = unit["text"]
-        hits = find_secrets(text)
-        if not hits:
+        if stored is None:
+            hits = find_secrets(text)
+            if not hits:
+                continue
+            first = hits[0]
+            line_number, snippet = line_of(text, first["start"])
+            snippet = mask_line(snippet, [hit["secret"] for hit in hits])
+            matches = [
+                {"line": line_of(text, hit["start"])[0], "pattern": hit["pattern"], "masked": hit["masked"]}
+                for hit in hits
+            ]
+        elif not stored:
             continue
-        first = hits[0]
-        line_number, snippet = line_of(text, first["start"])
-        secrets = [hit["secret"] for hit in hits]
-        snippet = mask_line(snippet, secrets)
+        else:
+            line_number = stored[0]["line"]
+            snippet = _snippet_line(text, line_number)
+            matches = stored
         if len(snippet) > 160:
             snippet = snippet[:157] + "..."
-        matches = [
-            {"line": line_of(text, hit["start"])[0], "pattern": hit["pattern"], "masked": hit["masked"]} for hit in hits
-        ]
         findings.append(
             build_finding(
                 registered("CODE-004"),
-                summary=f"{unit['name']} contains {len(hits)} hardcoded secret(s)",
+                summary=f"{unit['name']} contains {len(matches)} hardcoded secret(s)",
                 affected=[
                     AffectedItem(type=unit["type"], id=unit["id"], name=unit["name"], detail=f"line {line_number}")
                 ],
-                evidence={"total": len(hits), "line": line_number, "snippet": snippet, "matches": matches},
+                evidence={"total": len(matches), "line": line_number, "snippet": snippet, "matches": matches},
             )
         )
     return failed(findings)
@@ -450,6 +462,32 @@ def check_api_version(ctx: RuleContext) -> RuleOutcome:
     return failed(findings)
 
 
+def _stored_matches(record: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """Return stored matches, or None when this snapshot predates masking."""
+    if "secret_matches" not in record:
+        return None
+    raw = record.get("secret_matches")
+    if not isinstance(raw, list):
+        return []
+    matches: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        pattern = item.get("pattern")
+        line_number = item.get("line")
+        masked = item.get("masked")
+        if isinstance(pattern, str) and isinstance(line_number, int) and isinstance(masked, str):
+            matches.append({"pattern": pattern, "line": line_number, "masked": masked})
+    return matches
+
+
+def _snippet_line(source: str, line_number: int) -> str:
+    lines = source.splitlines()
+    if line_number < 1 or line_number > len(lines):
+        return ""
+    return lines[line_number - 1].strip()
+
+
 def _apex(ctx: RuleContext) -> tuple[list[dict[str, Any]], RuleOutcome | None]:
     units = [unit for unit in source_units(ctx) if unit["dataset"] in {"apex_classes", "apex_triggers"}]
     classes = [unit for unit in units if unit["dataset"] == "apex_classes"]
@@ -465,10 +503,15 @@ def _scan(ctx: RuleContext, rule_id: str, detector: Any, label: str) -> RuleOutc
     return _hits(ctx, rule_id, units, detector, label)
 
 
+_SKIP_TEST_CLASSES = frozenset({"CODE-002", "CODE-003", "CODE-009"})
+
+
 def _hits(ctx: RuleContext, rule_id: str, units: list[dict[str, Any]], detector: Any, label: str) -> RuleOutcome:
     del ctx, label
     findings = []
     for unit in units:
+        if rule_id in _SKIP_TEST_CLASSES and unit["dataset"] == "apex_classes" and is_test_class(unit["text"]):
+            continue
         for hit in detector(unit["text"]):
             findings.append(
                 code_finding(

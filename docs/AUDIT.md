@@ -16,11 +16,11 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | SEC-06 | low | `src/sfsec/report/sarif_report.py` | already handled; regression test locks percent-encoding and the absence of token fields |
 | SEC-07 | high | `src/sfsec/auth.py` | fixed (target-org checks, `shutil.which`, warnings-before-JSON; `tests/test_auth.py`) |
 | SEC-08 | high | `src/sfsec/logging.py` | fixed (`show_locals=False`, exception scrub; `tests/test_output_safety.py`). Report-format leak coverage stays with the report fixes. |
-| SEC-09 | high | `src/sfsec/rules/code.py:194` | confirmed |
+| SEC-09 | high | `src/sfsec/collect/mask_source.py` | fixed (masked matches stored, bodies masked, CODE-004 prefers them; `tests/test_rules.py`) |
 | SEC-10 | high | `src/sfsec/snapshot.py` | fixed (0700 dir, 0600 atomic replace, symlink refusal, `--overwrite`; `tests/test_output_safety.py`) |
 | SEC-11 | high | `src/sfsec/auth.py` | fixed (https, Salesforce host suffixes, no userinfo, path stripped, `--allow-custom-host`; `tests/test_auth.py`) |
 | SEC-12 | medium | `src/sfsec/client/http.py` | fixed (SSL context, never disabled, `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`, `trust_env`; `tests/test_client.py`) |
-| SEC-13 | medium | `src/sfsec/analyzers/patterns.py:22` | confirmed |
+| SEC-13 | medium | `src/sfsec/analyzers/limits.py` | fixed (1,000,000 character cap; 200 KB input finishes under 2 s; `tests/test_analyzers.py`) |
 | SEC-14 | medium | `src/sfsec/snapshot.py` | fixed (64 MiB cap, symlink refusal, non-object JSON is `SnapshotError`; `tests/test_output_safety.py`) |
 | SEC-15 | medium | `.github/workflows/ci.yml:15` | confirmed |
 | PRV-01 | high | `src/sfsec/collect/redact.py:12` | confirmed |
@@ -39,7 +39,7 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | EDGE-29 | low | `src/sfsec/engine/suppressions.py:20` | confirmed |
 | EDGE-30 | low | `src/sfsec/engine/baseline.py:7` | confirmed |
 | RULE-31 | medium | `src/sfsec/rules/hc.py:146`, `share.py:22`, `engine/context.py:118` | confirmed |
-| RULE-32 | medium | `src/sfsec/rules/code.py:134` | confirmed |
+| RULE-32 | medium | `src/sfsec/rules/code.py` | fixed (test classes excluded from CODE-002/003/009; multiline and quoted-annotation fixtures) |
 | QUAL-33 | medium | `pyproject.toml:56` | confirmed |
 | QUAL-34 | low | repo root | confirmed |
 | QUAL-35 | low | `README.md` | confirmed |

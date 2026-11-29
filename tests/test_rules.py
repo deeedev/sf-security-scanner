@@ -7,12 +7,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from sfsec.analyzers.apex import sharing_kind
+from sfsec.analyzers.patterns import crud_hits, debug_hits, soql_injection_hits
 from sfsec.analyzers.source_cleaner import clean_source
+from sfsec.collect.mask_source import mask_source_secrets
 from sfsec.config import Config
 from sfsec.engine.models import Status
 from sfsec.engine.runner import analyze
 from sfsec.report.json_report import report_to_json
-from sfsec.snapshot import load_snapshot
+from sfsec.snapshot import (
+    DatasetSnapshot,
+    OrgInfo,
+    ScanningUserInfo,
+    Snapshot,
+    SnapshotMeta,
+    SnapshotOptions,
+    load_snapshot,
+)
 from tests.org_factory import build_snapshot, write_fixtures
 
 ROOT = Path(__file__).parent / "fixtures" / "snapshots"
@@ -76,6 +86,78 @@ def test_low_privilege_degrades() -> None:
     assert by_id["SESS-001"].reason != "covered by Salesforce Health Check (HC-002/HC-003)"
     assert report.score.overall == 69
     assert report.score.grade == "D"
+
+
+def test_collection_masks_secrets_and_code_004_uses_the_matches() -> None:
+    secret = "AKIAEXAMPLEKEY000000"
+    body = f"public class Leak {{ String access = '{secret}'; String password = 'hunter2secret'; }}"
+    dataset = DatasetSnapshot(
+        status="ok",
+        source="tooling",
+        records=[{"Id": "01pLEAK00000001", "Name": "Leak", "Body": body}],
+    )
+    mask_source_secrets({"apex_classes": dataset})
+    stored = dataset.records[0]["Body"]
+    assert isinstance(stored, str)
+    assert secret not in stored
+    assert "hunter2secret" not in stored
+    assert "AKIA***" in stored
+    matches = dataset.records[0]["secret_matches"]
+    assert isinstance(matches, list) and matches
+    blob = json.dumps(matches)
+    assert secret not in blob
+    assert "hunter2secret" not in blob
+    report = analyze(_apex_snapshot(dataset.records[0]), only=("CODE-004",), now=WHEN, generated_at=GENERATED)
+    result = report.results[0]
+    assert result.status == Status.FAIL
+    evidence = json.dumps(result.findings[0].evidence)
+    assert secret not in evidence
+    assert "AKIA***" in evidence
+    hidden = dict(dataset.records[0])
+    hidden["Body"] = body
+    hidden["secret_matches"] = []
+    quiet = analyze(_apex_snapshot(hidden), only=("CODE-004",), now=WHEN, generated_at=GENERATED)
+    assert quiet.results[0].status == Status.PASS
+
+
+def test_test_classes_are_excluded_from_injection_crud_and_debug() -> None:
+    source = (Path(__file__).parent / "fixtures" / "source" / "apex" / "injection_test.cls").read_text(encoding="utf-8")
+    assert soql_injection_hits(source)
+    assert crud_hits(source)
+    assert debug_hits(source)
+    report = analyze(
+        _apex_snapshot({"Id": "01pTEST00000001", "Name": "InjectionTest", "Body": source}),
+        only=("CODE-002", "CODE-003", "CODE-009"),
+        now=WHEN,
+        generated_at=GENERATED,
+    )
+    assert {result.rule_id: result.status for result in report.results} == {
+        "CODE-002": Status.PASS,
+        "CODE-003": Status.PASS,
+        "CODE-009": Status.PASS,
+    }
+
+
+def _apex_snapshot(record: dict[str, object]) -> Snapshot:
+    return Snapshot(
+        schema_version=1,
+        meta=SnapshotMeta(
+            tool_version="0.1.0",
+            api_version="62.0",
+            collected_at="2026-11-28T10:00:00Z",
+            org=OrgInfo(id="00DFAKEORG001", name="Example", is_sandbox=True),
+            scanning_user=ScanningUserInfo(id="005USER00000001"),
+            options=SnapshotOptions(include_source=True),
+        ),
+        datasets={
+            "apex_classes": DatasetSnapshot(status="ok", source="tooling", records=[record]),
+            "apex_triggers": DatasetSnapshot(status="ok", source="tooling", records=[]),
+            "visualforce_pages": DatasetSnapshot(status="ok", source="tooling", records=[]),
+            "visualforce_components": DatasetSnapshot(status="ok", source="tooling", records=[]),
+            "aura_sources": DatasetSnapshot(status="ok", source="tooling", records=[]),
+            "lwc_sources": DatasetSnapshot(status="ok", source="tooling", records=[]),
+        },
+    )
 
 
 def test_comments_do_not_count_as_sharing_keywords() -> None:

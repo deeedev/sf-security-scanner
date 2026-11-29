@@ -8,13 +8,18 @@ Markup blanks HTML comments only; ``//`` is not a comment there because URLs con
 
 from __future__ import annotations
 
+from sfsec.analyzers.limits import over_source_limit
+
 Language = str
 
 
 def clean_source(source: str, *, language: str = "apex", strings: bool = True) -> str:
-    """Return source with comments and, by default, string contents replaced by spaces."""
-    if not source:
-        return source
+    """Return source with comments and, by default, string contents replaced by spaces.
+
+    A body over the source cap is returned empty so later regexes do not run.
+    """
+    if not source or over_source_limit(source):
+        return ""
     if language not in {"apex", "javascript", "markup"}:
         language = "apex"
     chars = list(source)

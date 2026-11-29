@@ -27,6 +27,7 @@ from sfsec.collect.datasets.base import (
     skipped_source,
     unavailable,
 )
+from sfsec.collect.mask_source import mask_source_secrets
 from sfsec.collect.redact import redact_datasets
 from sfsec.collect.registry import Dataset, all_datasets
 from sfsec.errors import DailyApiLimitExceeded, SalesforceApiError
@@ -96,6 +97,7 @@ def collect_snapshot(
     rest = [dataset for dataset in datasets if dataset.name != "organization"]
     for wave in dependency_waves(rest):
         _run_wave(wave, client, ctx)
+    mask_source_secrets(ctx.results)
     if redact_pii:
         redact_datasets(ctx.results, ctx.org_id)
     ordered = {dataset.name: ctx.results[dataset.name] for dataset in datasets}

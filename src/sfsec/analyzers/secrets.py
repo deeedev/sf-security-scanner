@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import TypedDict
 
+from sfsec.analyzers.limits import over_source_limit
+
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
     ("private_key", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----")),
@@ -37,7 +39,12 @@ class SecretHit(TypedDict):
 
 
 def find_secrets(source: str) -> list[SecretHit]:
-    """Non-overlapping hits. Assignment matches mask the quoted value, not the keyword."""
+    """Non-overlapping hits. Assignment matches mask the quoted value, not the keyword.
+
+    Bodies over the source cap return no hits.
+    """
+    if over_source_limit(source):
+        return []
     occupied: list[tuple[int, int]] = []
     found: list[SecretHit] = []
     for name, pattern in SECRET_PATTERNS:

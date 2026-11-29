@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import re
 
+from sfsec.analyzers.source_cleaner import clean_source
+
 SHARING_RE = re.compile(r"\b(without\s+sharing|with\s+sharing|inherited\s+sharing)\b", re.IGNORECASE)
+_TEST_CLASS = re.compile(r"@istest\b|\btestmethod\b", re.IGNORECASE)
 ENTRY_PATTERNS = (
     re.compile(r"@AuraEnabled\b"),
     re.compile(r"@RestResource\b"),
@@ -16,6 +19,13 @@ ENTRY_PATTERNS = (
         re.IGNORECASE,
     ),
 )
+
+
+def is_test_class(source: str) -> bool:
+    """True when @IsTest or testmethod appears outside comments and string literals."""
+    if not source:
+        return False
+    return _TEST_CLASS.search(clean_source(source, language="apex")) is not None
 
 
 def sharing_kind(cleaned: str) -> str | None:

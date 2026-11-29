@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from sfsec.collect.datasets import load_datasets
+from sfsec.collect.mask_source import mask_source_secrets
 from sfsec.collect.registry import all_datasets
 from sfsec.snapshot import (
     DatasetSnapshot,
@@ -127,6 +128,7 @@ def build_snapshot(kind: str) -> Snapshot:
             query=None if dataset.source == "metadata" else f"SELECT Id FROM {dataset.sobject or dataset.name}",
             records=rows,
         )
+    mask_source_secrets(datasets)
     return Snapshot(
         schema_version=1,
         meta=SnapshotMeta(
