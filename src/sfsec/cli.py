@@ -72,14 +72,46 @@ def _guard(fn: F) -> F:
     return wrapper  # type: ignore[return-value]
 
 
+def _remember_flag(name: str) -> Callable[[click.Context, click.Parameter, bool], bool]:
+    """Record a subcommand --debug or --quiet without hiding the global flag."""
+
+    def callback(ctx: click.Context, _param: click.Parameter, value: bool) -> bool:
+        if value:
+            ctx.ensure_object(dict)
+            ctx.obj[name] = True
+            configure_logging(debug=bool(ctx.obj.get("debug")), quiet=bool(ctx.obj.get("quiet")))
+        return value
+
+    return callback
+
+
+def _verbosity(fn: F) -> F:
+    """Accept --debug and --quiet on a subcommand as well as on the group."""
+    fn = click.option(
+        "--quiet",
+        is_flag=True,
+        expose_value=False,
+        callback=_remember_flag("quiet"),
+        help="Print only the summary line.",
+    )(fn)
+    fn = click.option(
+        "--debug",
+        is_flag=True,
+        expose_value=False,
+        callback=_remember_flag("debug"),
+        help="Log at DEBUG. Rule errors include a scrubbed traceback.",
+    )(fn)
+    return fn
+
+
 def main() -> None:
-    """Console-script entry. Click usage errors stay exit code 2."""
+    """Console-script entry. Click usage errors print Click's message and exit 2."""
     try:
         cli(standalone_mode=False)
-    except (AuthError, ConfigError, SnapshotError, CollectionError) as exc:
-        click.echo(f"error: {exc}", err=True)
+    except click.ClickException as exc:
+        exc.show()
         raise SystemExit(2) from exc
-    except SalesforceApiError as exc:
+    except (AuthError, ConfigError, SnapshotError, CollectionError, SalesforceApiError) as exc:
         click.echo(f"error: {exc}", err=True)
         raise SystemExit(2) from exc
 
@@ -104,6 +136,7 @@ def version_command() -> None:
 
 
 @cli.command("scan")
+@_verbosity
 @click.option("--target-org", default=None)
 @click.option("--instance-url", default=None)
 @click.option("--access-token-stdin", is_flag=True)
@@ -205,6 +238,7 @@ def scan_command(
 
 
 @cli.command("collect")
+@_verbosity
 @click.option("--target-org", default=None)
 @click.option("--instance-url", default=None)
 @click.option("--access-token-stdin", is_flag=True)
@@ -246,6 +280,7 @@ def collect_command(ctx: click.Context, **options: Any) -> None:
 
 
 @cli.command("analyze")
+@_verbosity
 @click.argument("snapshot", type=click.Path(exists=True, dir_okay=False))
 @click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--format", "formats", default="console,json", show_default=True)
@@ -287,6 +322,7 @@ def analyze_command(ctx: click.Context, **options: Any) -> None:
 
 
 @cli.command("doctor")
+@_verbosity
 @click.option("--target-org", default=None)
 @click.option("--instance-url", default=None)
 @click.option("--access-token-stdin", is_flag=True)

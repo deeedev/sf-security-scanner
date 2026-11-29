@@ -16,9 +16,11 @@ snapshot plus optional config. Rules never receive an HTTP client.
 | `diff` | no | Fingerprint diff of two report files |
 | `version` | no | Print the package version |
 
-`--debug` and `--quiet` are on the top-level group. `--target-org` is
-required whenever a command contacts an org. The default org is never
-changed.
+`--debug` and `--quiet` are on the top-level group and on `scan`, `analyze`,
+`collect`, and `doctor`. `sfsec scan --quiet` and `sfsec --quiet scan` both
+print one summary line. A Click usage error prints Click's message and exits
+2, with no traceback. `--target-org` is required whenever a command contacts
+an org. The default org is never changed.
 
 Exit 0 is below the fail threshold. When neither `--fail-on` nor config
 `fail_on` is set, that threshold is `high`. `--fail-on none` (or

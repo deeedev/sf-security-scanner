@@ -31,7 +31,11 @@ Authenticate with the Salesforce CLI, then scan that org by alias. Pass
 sf org login web --alias my-org
 sfsec doctor --target-org my-org
 sfsec scan --target-org my-org --fail-on high
+sfsec scan --target-org my-org --quiet
 ```
+
+`--quiet` and `--debug` can be placed before the command or on `scan`,
+`analyze`, `collect`, and `doctor`. `--quiet` prints one summary line.
 
 `doctor` checks connectivity, the API version, limits, and whether each
 dataset can be described. It does not query rows. `scan` writes a directory

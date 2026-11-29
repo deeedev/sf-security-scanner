@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import httpx
@@ -10,7 +11,7 @@ import pytest
 import respx
 from click.testing import CliRunner
 
-from sfsec.cli import cli
+from sfsec.cli import cli, main
 from sfsec.report.json_report import load_report
 from tests.conftest import session_token
 from tests.fake_org import INSTANCE, FakeOrg
@@ -488,3 +489,87 @@ def test_scan_default_directory_and_no_snapshot(tmp_path: Path, monkeypatch: pyt
     assert hidden.exit_code in {0, 1}, hidden.output
     assert (skipped / "report.json").is_file()
     assert not (skipped / "snapshot.json").exists()
+
+
+def test_subcommand_quiet_and_debug_match_the_global_flags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hardened = str(ROOT / "hardened_org.json")
+    for command in ("scan", "analyze", "collect", "doctor"):
+        shown = RUNNER.invoke(cli, [command, "--help"])
+        assert shown.exit_code == 0, shown.output
+        assert "--quiet" in shown.output
+        assert "--debug" in shown.output
+    global_quiet = RUNNER.invoke(cli, ["--quiet", "analyze", hardened, "--format", "console"])
+    local_quiet = RUNNER.invoke(cli, ["analyze", "--quiet", hardened, "--format", "console"])
+    both = RUNNER.invoke(cli, ["--debug", "analyze", hardened, "--quiet", "--format", "console"])
+    assert global_quiet.exit_code == 0
+    assert local_quiet.exit_code == 0
+    assert both.exit_code == 0
+    assert global_quiet.output == local_quiet.output
+    assert both.output.strip().endswith(local_quiet.output.strip())
+    assert local_quiet.output.strip().startswith("score=100 grade=A")
+    assert "\n" not in local_quiet.output.strip()
+    debug = RUNNER.invoke(cli, ["analyze", hardened, "--debug", "--format", "console"])
+    assert debug.exit_code == 0
+    assert "score:" in debug.output
+    monkeypatch.setenv("SFSEC_ACCESS_TOKEN", session_token())
+    org = FakeOrg()
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
+        scanned = RUNNER.invoke(
+            cli,
+            [
+                "scan",
+                "--quiet",
+                "--instance-url",
+                INSTANCE,
+                "--format",
+                "console",
+                "--only",
+                "HC-001",
+                "--no-save-snapshot",
+                "--out",
+                str(tmp_path / "quiet-scan"),
+            ],
+        )
+    assert scanned.exit_code in {0, 1}, scanned.output + scanned.stderr
+    assert scanned.output.strip().startswith("score=")
+    assert "\n" not in scanned.output.strip()
+
+
+def test_main_usage_error_exits_2_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["sfsec", "scan", "--nope"])
+    with pytest.raises(SystemExit) as usage:
+        main()
+    assert usage.value.code == 2
+    captured = capsys.readouterr()
+    assert "Traceback" not in captured.err
+    assert "Traceback" not in captured.out
+    assert "No such option" in captured.err
+    assert "--nope" in captured.err
+    monkeypatch.setattr(sys, "argv", ["sfsec", "analyze"])
+    with pytest.raises(SystemExit) as missing:
+        main()
+    assert missing.value.code == 2
+    missing_err = capsys.readouterr().err
+    assert "Traceback" not in missing_err
+    assert "Missing argument" in missing_err
+
+
+def test_main_keeps_success_and_finding_exit_codes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["sfsec", "analyze", str(ROOT / "hardened_org.json"), "--format", "console"])
+    with pytest.raises(SystemExit) as ok:
+        main()
+    assert ok.value.code == 0
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["sfsec", "analyze", str(ROOT / "insecure_org.json"), "--format", "console", "--fail-on", "high"],
+    )
+    with pytest.raises(SystemExit) as failed:
+        main()
+    assert failed.value.code == 1
+    assert "Traceback" not in capsys.readouterr().err

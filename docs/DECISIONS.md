@@ -598,3 +598,18 @@ nothing): PRIV-001, PRIV-002, PRIV-004, PRIV-005, PRIV-006, PRIV-008,
 PRIV-010, AUTH-002, and USER-002. GUEST-001 and GUEST-007 describe sites and
 networks, not a permission set. AUTH-001 and AUTH-004 through AUTH-006 do
 not judge permission sets.
+
+## Review fixes — CLI usage errors and verbosity flags
+
+`main` calls Click with `standalone_mode=False`, so a usage error used to
+propagate as a traceback. `click.ClickException`, including `UsageError`, is
+now shown with Click's own message and exits 2. `SystemExit` from a command
+is not caught, so exit codes 0, 1, and 3 still come from the command.
+Auth, config, snapshot, and API errors stay exit 2.
+
+`--debug` and `--quiet` stay on the top-level group and are also accepted on
+`scan`, `analyze`, `collect`, and `doctor`. A flag on the subcommand turns
+that switch on; it does not clear a flag that was set on the group. The
+subcommand options are parsed after the group callback, and the callback
+updates `ctx.obj` and the logger. `sfsec scan --quiet` prints the same one
+summary line as `sfsec --quiet scan`.
