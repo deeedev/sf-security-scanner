@@ -126,7 +126,8 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   and recomputes the fingerprint. Suppressed findings do not change the score, do not
   fail CI, and are not part of the baseline diff.
 - `--fail-on-new` requires a baseline. Exit 1 happens only when a new unsuppressed
-  finding is at or above `fail_on`.
+  finding is at or above `fail_on`. `fail_on: none` and `--fail-on none` disable
+  that exit. See "Review fixes — default fail threshold".
 - Effective permissions are the union of the profile permission set
   (`IsOwnedByProfile` and `ProfileId`), directly assigned permission sets, and
   `Type='Group'` permission sets matched by `PermissionSetGroupId`.
@@ -376,6 +377,20 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   `security-events: write` because the upload action requires it.
 - `scan` against a live org is not part of this phase. The wheel smoke uses
   the insecure snapshot fixture.
+
+## Review fixes — default fail threshold
+
+- When `scan` and `analyze` are given neither `--fail-on` nor a config
+  `fail_on` key, the threshold is `high`. Exit 1 if any unsuppressed finding
+  is high or critical. The config model default is the same value, so an
+  empty config file behaves the same way.
+- `--fail-on none` and `fail_on: none` disable the check. The process exits
+  0 even when findings are critical, and even with `--fail-on-new`. The flag
+  still requires `--baseline` when `--fail-on-new` is set; that is a usage
+  error (exit 2) before the threshold is applied. The flag overrides the
+  config value.
+- A present `fail_on` key whose value is null is a config error. The disable
+  spelling is the string `none`, compared case-insensitively.
 
 ## Review fixes — one SOAP operation
 

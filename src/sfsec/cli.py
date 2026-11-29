@@ -46,6 +46,8 @@ _SUFFIX_FORMAT = {extension: name for name, extension in _EXTENSIONS.items()}
 _SUFFIX_FORMAT[".htm"] = "html"
 _SUFFIX_FORMAT[".markdown"] = "md"
 _FORMATS = ("console", "json", "html", "sarif", "csv", "md")
+_FAIL_ON = ["critical", "high", "medium", "low", "info", "none"]
+_FAIL_ON_HELP = "Severity that fails the process. Default high. none disables it."
 _RENDERERS: dict[str, Callable[[Report], str]] = {
     "json": report_to_json,
     "html": report_to_html,
@@ -114,7 +116,7 @@ def version_command() -> None:
 )
 @click.option("--format", "formats", default="console,json,html", show_default=True)
 @click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False))
-@click.option("--fail-on", type=click.Choice(["critical", "high", "medium", "low", "info"]))
+@click.option("--fail-on", type=click.Choice(_FAIL_ON), help=_FAIL_ON_HELP)
 @click.option("--fail-on-new", is_flag=True, help="Fail only findings that are new versus --baseline.")
 @click.option("--baseline", type=click.Path(exists=True, dir_okay=False))
 @click.option("--save-snapshot/--no-save-snapshot", default=True, show_default=True)
@@ -249,7 +251,7 @@ def collect_command(ctx: click.Context, **options: Any) -> None:
 @click.option("--format", "formats", default="console,json", show_default=True)
 @click.option("--out", "out_path", type=click.Path(), default=None)
 @click.option("--baseline", type=click.Path(exists=True, dir_okay=False))
-@click.option("--fail-on", type=click.Choice(["critical", "high", "medium", "low", "info"]))
+@click.option("--fail-on", type=click.Choice(_FAIL_ON), help=_FAIL_ON_HELP)
 @click.option("--fail-on-new", is_flag=True, help="Fail only findings that are new versus --baseline.")
 @click.option("--only", multiple=True, help="Rule id or category to run. Repeatable.")
 @click.option("--skip", multiple=True, help="Rule id or category to skip. Repeatable.")
@@ -390,6 +392,18 @@ def _stdin() -> IO[str]:
     return sys.stdin
 
 
+def resolve_fail_on(flag: str | None, configured: Severity | None) -> Severity | None:
+    """Pick the threshold. The flag wins. An omitted flag uses the config, which defaults to high.
+
+    `none` disables the check for both the flag and `fail_on` in the config file.
+    """
+    if flag is None:
+        return configured
+    if flag == "none":
+        return None
+    return Severity(flag)
+
+
 def _parse_formats(value: str) -> list[str]:
     parts = [part.strip().lower() for part in value.split(",") if part.strip()]
     if not parts:
@@ -442,7 +456,7 @@ def _emit(
     elif written and not ctx.obj["quiet"]:
         for path in written:
             click.echo(f"wrote {path}")
-    threshold = Severity(fail_on) if fail_on else config.fail_on
+    threshold = resolve_fail_on(fail_on, config.fail_on)
     raise SystemExit(exit_code_for(report, fail_on=threshold, fail_on_new=fail_on_new))
 
 

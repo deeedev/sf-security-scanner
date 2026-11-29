@@ -70,11 +70,15 @@ The full list, generated from the collectors, is
 
 ## CI
 
-Exit 0 when every unsuppressed finding is below `--fail-on`. The default
-threshold is `high`. Pass `--config sfsec.yaml` to change it. Exit 1 when a
-finding is at or above the threshold. `--fail-on-new` fails only findings
-that are new versus `--baseline`. Exit 2 is usage, auth, or a bad snapshot
-or report. Exit 3 is `collect --strict` when a dataset ended in error.
+Exit 0 when every unsuppressed finding is below the fail threshold. When
+neither `--fail-on` nor `fail_on` in the config is set, the threshold is
+`high`: exit 1 if any unsuppressed finding is high or critical.
+`--fail-on none` disables that check. A value in the config is used when
+the flag is omitted, and the flag overrides the config. `--fail-on-new`
+fails only findings that are new versus `--baseline`, at the same threshold.
+`none` does not fail on new findings either. Exit 2 is usage, auth, or a
+bad snapshot or report. Exit 3 is `collect --strict` when a dataset ended
+in error.
 
 Pipe `SFDX_AUTH_URL` into the Salesforce CLI, then scan. The example uploads
 nothing by itself. The workflow in this repo uploads SARIF only on a push to
@@ -98,7 +102,8 @@ can annotate an SFDX repository.
 Copy `sfsec.example.yaml` to `sfsec.yaml` and pass `--config sfsec.yaml`.
 Every key is optional. Unknown keys are an error.
 
-- `fail_on` — `critical`, `high`, `medium`, `low`, or `info`.
+- `fail_on` — `critical`, `high`, `medium`, `low`, `info`, or `none`.
+  Omitted means `high`. `none` does not fail the process on findings.
 - `rules.disable` — rule ids that become `NOT_EVALUATED`.
 - `rules.severity_overrides` — replace a rule's severity.
 - `thresholds` — limits such as `max_modify_all_data_users`, `inactive_days`,

@@ -91,6 +91,86 @@ def test_bad_config_and_fail_on_new(tmp_path: Path) -> None:
 def test_fail_on_new_requires_baseline() -> None:
     result = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--fail-on-new", "--format", "console"])
     assert result.exit_code == 2
+    disabled = RUNNER.invoke(
+        cli,
+        ["analyze", str(ROOT / "insecure_org.json"), "--fail-on", "none", "--fail-on-new", "--format", "console"],
+    )
+    assert disabled.exit_code == 2
+
+
+def test_default_fail_on_is_high_and_none_disables(tmp_path: Path) -> None:
+    """No flag and no config fail_on uses high. --fail-on none and config none do not fail."""
+    default = RUNNER.invoke(cli, ["analyze", str(ROOT / "insecure_org.json"), "--format", "console"])
+    assert default.exit_code == 1
+    disabled = RUNNER.invoke(
+        cli, ["analyze", str(ROOT / "insecure_org.json"), "--format", "console", "--fail-on", "none"]
+    )
+    assert disabled.exit_code == 0
+    config = tmp_path / "sfsec.yaml"
+    config.write_text("fail_on: none\n", encoding="utf-8")
+    from_config = RUNNER.invoke(
+        cli,
+        ["analyze", str(ROOT / "insecure_org.json"), "--format", "console", "--config", str(config)],
+    )
+    assert from_config.exit_code == 0
+    overridden = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "insecure_org.json"),
+            "--format",
+            "console",
+            "--config",
+            str(config),
+            "--fail-on",
+            "high",
+        ],
+    )
+    assert overridden.exit_code == 1
+    omitted = tmp_path / "omit.yaml"
+    omitted.write_text("{}\n", encoding="utf-8")
+    still_high = RUNNER.invoke(
+        cli,
+        ["analyze", str(ROOT / "insecure_org.json"), "--format", "console", "--config", str(omitted)],
+    )
+    assert still_high.exit_code == 1
+    critical = tmp_path / "critical.yaml"
+    critical.write_text("fail_on: critical\n", encoding="utf-8")
+    # The flag replaces the config value.
+    medium = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "hardened_org.json"),
+            "--format",
+            "console",
+            "--config",
+            str(critical),
+            "--fail-on",
+            "none",
+        ],
+    )
+    assert medium.exit_code == 0
+    baseline = tmp_path / "base.json"
+    wrote = RUNNER.invoke(
+        cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", "json", "--out", str(baseline), "--fail-on", "none"]
+    )
+    assert wrote.exit_code == 0
+    new_but_disabled = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "insecure_org.json"),
+            "--format",
+            "console",
+            "--baseline",
+            str(baseline),
+            "--fail-on-new",
+            "--fail-on",
+            "none",
+        ],
+    )
+    assert new_but_disabled.exit_code == 0
 
 
 def test_collect_and_doctor_use_the_mock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,6 +273,10 @@ def test_scan_and_diff_help_list_the_phase_3_flags() -> None:
     assert scan.exit_code == 0
     for flag in _SCAN_FLAGS:
         assert flag in scan.output
+    assert "none" in scan.output
+    analyze = RUNNER.invoke(cli, ["analyze", "--help"])
+    assert analyze.exit_code == 0
+    assert "none" in analyze.output
     diff = RUNNER.invoke(cli, ["diff", "--help"])
     assert diff.exit_code == 0
     assert "--format" in diff.output
@@ -342,6 +426,29 @@ def test_scan_collects_and_writes_reports(tmp_path: Path, monkeypatch: pytest.Mo
     blocking.write_text("x", encoding="utf-8")
     occupied = RUNNER.invoke(cli, ["scan", "--instance-url", INSTANCE, "--out", str(blocking), "--format", "json"])
     assert occupied.exit_code == 2
+
+
+def test_scan_default_fail_on_is_high(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SFSEC_ACCESS_TOKEN", session_token())
+    org = FakeOrg()
+    args = [
+        "scan",
+        "--instance-url",
+        INSTANCE,
+        "--format",
+        "console",
+        "--only",
+        "HC-002",
+        "--no-save-snapshot",
+    ]
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
+        default = RUNNER.invoke(cli, [*args, "--out", str(tmp_path / "default")])
+    assert default.exit_code == 1, default.output
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
+        disabled = RUNNER.invoke(cli, [*args, "--fail-on", "none", "--out", str(tmp_path / "none")])
+    assert disabled.exit_code == 0, disabled.output
 
 
 def test_scan_default_directory_and_no_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

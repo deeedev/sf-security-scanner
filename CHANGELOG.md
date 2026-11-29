@@ -12,5 +12,6 @@ First release of the read-only Salesforce org security scanner.
 - Commands: `scan`, `collect`, `analyze`, `doctor`, `rules`, `diff`, and
   `version`.
 - Reports: console, JSON, HTML, SARIF 2.1.0, CSV, and Markdown.
-- `--fail-on` and `--fail-on-new` for CI. `--redact-pii` for snapshots that
-  will be shared.
+- `--fail-on` and `--fail-on-new` for CI. The default threshold is `high`.
+  `--fail-on none` does not fail the process on findings. `--redact-pii`
+  for snapshots that will be shared.

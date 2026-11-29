@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from sfsec.engine.models import Severity
 from sfsec.errors import ConfigError
@@ -68,10 +68,20 @@ class Config(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    fail_on: Severity = Severity.HIGH
+    fail_on: Severity | None = Severity.HIGH
     rules: RuleSettings = Field(default_factory=RuleSettings)
     thresholds: Thresholds = Field(default_factory=Thresholds)
     suppressions: list[Suppression] = Field(default_factory=list)
+
+    @field_validator("fail_on", mode="before")
+    @classmethod
+    def _fail_on_none(cls, value: object) -> object:
+        """`none` disables the threshold. An omitted key stays at the default, high."""
+        if isinstance(value, str) and value.strip().lower() == "none":
+            return None
+        if value is None:
+            raise ValueError("fail_on must be critical, high, medium, low, info, or none")
+        return value
 
 
 def load_config(path: str | Path | None) -> Config:

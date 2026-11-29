@@ -20,10 +20,13 @@ snapshot plus optional config. Rules never receive an HTTP client.
 required whenever a command contacts an org. The default org is never
 changed.
 
-Exit 0 is below `--fail-on`. Exit 1 is a finding at or above it, or a new
-finding when `--fail-on-new` is set. Exit 2 is usage, auth, config, or a
-file that is not a snapshot or a report. Exit 3 is `collect --strict` when
-any dataset status is `error`.
+Exit 0 is below the fail threshold. When neither `--fail-on` nor config
+`fail_on` is set, that threshold is `high`. `--fail-on none` (or
+`fail_on: none`) does not fail on findings. Exit 1 is a finding at or above
+the threshold, or a new finding when `--fail-on-new` is set and the
+threshold is not `none`. Exit 2 is usage, auth, config, or a file that is
+not a snapshot or a report. Exit 3 is `collect --strict` when any dataset
+status is `error`.
 
 ## Authentication
 

@@ -116,15 +116,23 @@ def select_rules(rules: Sequence[Rule], only: Sequence[str], skip: Sequence[str]
 def exit_code_for(
     report: Report,
     *,
-    fail_on: Severity,
+    fail_on: Severity | None,
     fail_on_new: bool,
 ) -> int:
-    """1 when an unsuppressed finding at or above fail_on should fail CI."""
-    findings = _unsuppressed(report)
+    """1 when an unsuppressed finding at or above fail_on should fail CI.
+
+    fail_on None disables the check. The caller uses high when neither the
+    flag nor the config sets a threshold.
+    """
+    new_ids: set[str] | None = None
     if fail_on_new:
         if report.diff is None:
             raise ValueError("--fail-on-new requires a baseline")
         new_ids = {item.fingerprint for item in report.diff.new}
+    if fail_on is None:
+        return 0
+    findings = _unsuppressed(report)
+    if new_ids is not None:
         findings = [finding for finding in findings if finding.fingerprint in new_ids]
     if any(severity_at_least(finding.severity, fail_on) for finding in findings):
         return 1

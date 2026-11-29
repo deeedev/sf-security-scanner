@@ -34,6 +34,19 @@ def test_defaults_when_path_is_missing() -> None:
     assert Config().rules.disable == []
 
 
+def test_fail_on_none_disables_and_null_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "sfsec.yaml"
+    path.write_text("fail_on: none\n", encoding="utf-8")
+    assert load_config(path).fail_on is None
+    omitted = tmp_path / "omit.yaml"
+    omitted.write_text("rules:\n  disable: []\n", encoding="utf-8")
+    assert load_config(omitted).fail_on == Severity.HIGH
+    blank = tmp_path / "blank.yaml"
+    blank.write_text("fail_on:\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="fail_on"):
+        load_config(blank)
+
+
 def test_snapshot_refuses_other_schema_versions(tmp_path: Path) -> None:
     source = ROOT / "tests" / "fixtures" / "snapshots" / "hardened_org.json"
     payload = source.read_text(encoding="utf-8")
