@@ -38,6 +38,7 @@ class DoctorReport:
     probes: list[DatasetProbe]
 
     def render(self) -> str:
+        """Plain-text doctor report."""
         lines = [
             f"Connected: {self.instance_url}",
             f"API version: {self.api_version}",

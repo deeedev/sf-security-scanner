@@ -140,6 +140,7 @@ def check_audit(ctx: RuleContext) -> RuleOutcome:
     tags=("event-monitoring",),
 )
 def check_event_logs(ctx: RuleContext) -> RuleOutcome:
+    """Event Monitoring has no recent log files."""
     records = ctx.records("event_log_files")
     if not records or "count" not in records[0]:
         return skip("event log count was not collected")

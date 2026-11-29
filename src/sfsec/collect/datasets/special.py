@@ -1,4 +1,8 @@
-"""Datasets whose SOQL is not a single static query."""
+"""Datasets whose SOQL is not a single static query.
+
+Interpolated SOQL uses describe field names, ``soql_id``, or ``soql_literal``.
+Those lines carry ``# nosec B608`` because the values are not raw user text.
+"""
 
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ _USER_FIELDS = (
 _USER_RELATIONSHIPS = ("Profile.Name", "Profile.UserType")
 _MFA_PAGE = 200
 
+
 class ScanningUserDataset:
     """The user running the scan, plus Modify All Data / View Setup / Manage MFA flags."""
 
@@ -41,6 +46,7 @@ class ScanningUserDataset:
     depends_on: tuple[str, ...] = ()
 
     def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         if not ctx.user_id and not ctx.username:
             return unavailable("rest", "scanning user id and username are unknown")
         describe, reason = client.describe_with_reason("User")
@@ -61,7 +67,7 @@ class ScanningUserDataset:
             where = _user_filter(ctx.user_id, ctx.username)
         except ValueError as exc:
             return unavailable("rest", str(exc))
-        soql = f"SELECT {', '.join(plan.selected)} FROM User WHERE {where}"
+        soql = f"SELECT {', '.join(plan.selected)} FROM User WHERE {where}"  # nosec B608
         try:
             rows = client.query(soql, cap=2)
         except SalesforceApiError as exc:
@@ -93,6 +99,7 @@ class FieldPermissionsGuestDataset:
     depends_on = ("permission_sets",)
 
     def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         guest_ids = _guest_permission_set_ids(ctx)
         describe, reason = client.describe_with_reason("FieldPermissions")
         plan = plan_soql(
@@ -119,7 +126,8 @@ class FieldPermissionsGuestDataset:
         records: list[dict[str, Any]] = []
         queries: list[str] = []
         truncated = False
-        prefix = f"SELECT {', '.join(plan.selected)} FROM FieldPermissions WHERE ParentId IN ("
+        fields = ", ".join(plan.selected)
+        prefix = f"SELECT {fields} FROM FieldPermissions WHERE ParentId IN ("  # nosec B608
         for chunk in chunk_ids(guest_ids, prefix=prefix):
             quoted = ", ".join(soql_id(value) for value in chunk)
             soql = f"{prefix}{quoted}) ORDER BY Id"
@@ -156,6 +164,7 @@ class MfaMethodsDataset:
     depends_on = ("users",)
 
     def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         describe, reason = client.describe_with_reason("TwoFactorMethodsInfo")
         desired = (
             "UserId",
@@ -241,7 +250,8 @@ class MfaMethodsDataset:
             row.get("Id") for row in users.records if isinstance(row.get("Id"), str) and ID_RE.fullmatch(row["Id"])
         ]
         records: list[dict[str, Any]] = []
-        prefix = f"SELECT {', '.join(plan.selected)} FROM TwoFactorMethodsInfo WHERE UserId IN ("
+        fields = ", ".join(plan.selected)
+        prefix = f"SELECT {fields} FROM TwoFactorMethodsInfo WHERE UserId IN ("  # nosec B608
         for chunk in chunk_ids([value for value in user_ids if isinstance(value, str)], prefix=prefix):
             quoted = ", ".join(soql_id(value) for value in chunk)
             soql = f"{prefix}{quoted})"
@@ -278,6 +288,7 @@ class SharingModelsDataset:
     depends_on: tuple[str, ...] = ()
 
     def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         describe, reason = client.describe_with_reason("EntityDefinition", tooling=True)
         desired = (
             "QualifiedApiName",
@@ -307,9 +318,10 @@ class SharingModelsDataset:
             where = "IsCustomizable = true AND IsCustomSetting = false"
             if last is not None:
                 where += f" AND QualifiedApiName > {soql_literal(last)}"
+            fields = ", ".join(plan.selected)
             soql = (
-                f"SELECT {', '.join(plan.selected)} FROM EntityDefinition "
-                f"WHERE {where} ORDER BY QualifiedApiName LIMIT 200"
+                f"SELECT {fields} FROM EntityDefinition WHERE {where} "  # nosec B608
+                "ORDER BY QualifiedApiName LIMIT 200"
             )
             try:
                 batch = client.tooling_query(soql)
@@ -355,8 +367,9 @@ class SharingModelsDataset:
         logical: str,
         original: SalesforceApiError,
     ) -> DatasetSnapshot:
+        fields = ", ".join(plan.selected)
         soql = (
-            f"SELECT {', '.join(plan.selected)} FROM EntityDefinition "
+            f"SELECT {fields} FROM EntityDefinition "  # nosec B608
             "WHERE IsCustomizable = true AND IsCustomSetting = false"
         )
         try:
@@ -384,6 +397,7 @@ class EventLogFilesDataset:
     depends_on: tuple[str, ...] = ()
 
     def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         del ctx
         describe, reason = client.describe_with_reason("EventLogFile")
         if describe is None:
@@ -463,7 +477,7 @@ def _capability_flags(client: SalesforceClient, user: dict[str, Any]) -> tuple[d
     if not clauses:
         return flags, assignment_ids, missing
     for clause in clauses:
-        soql = f"SELECT {', '.join(selected)} FROM PermissionSet WHERE {clause}"
+        soql = f"SELECT {', '.join(selected)} FROM PermissionSet WHERE {clause}"  # nosec B608
         try:
             rows = client.query(soql)
         except SalesforceApiError:
@@ -480,7 +494,8 @@ def _capability_flags(client: SalesforceClient, user: dict[str, Any]) -> tuple[d
 
 
 def _assignment_ids(client: SalesforceClient, user_id: str, missing: list[str]) -> list[str]:
-    soql = f"SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = {soql_id(user_id)}"
+    assignee = soql_id(user_id)
+    soql = f"SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = {assignee}"  # nosec B608
     try:
         rows = client.query(soql)
     except SalesforceApiError:

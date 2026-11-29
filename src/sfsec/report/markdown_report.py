@@ -165,7 +165,8 @@ def _affected(item: AffectedItem) -> str:
 
 def _diff(report: Report) -> list[str]:
     diff = report.diff
-    assert diff is not None
+    if diff is None:
+        return []
     lines = [
         "## Diff",
         "",

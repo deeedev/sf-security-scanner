@@ -81,8 +81,8 @@ neither `--fail-on` nor `fail_on` in the config is set, the threshold is
 the flag is omitted, and the flag overrides the config. `--fail-on-new`
 fails only findings that are new versus `--baseline`, at the same threshold.
 `none` does not fail on new findings either. Exit 2 is usage, auth, or a
-bad snapshot or report. Exit 3 is `collect --strict` when a dataset ended
-in error.
+bad snapshot or report. Exit 3 is `scan --strict` or `collect --strict`
+when a dataset ended in error. The report is still written. Ctrl-C exits 130.
 
 Pipe `SFDX_AUTH_URL` into the Salesforce CLI, then scan. The example uploads
 nothing by itself. The workflow in this repo uploads SARIF only on a push to
@@ -100,6 +100,98 @@ nothing by itself. The workflow in this repo uploads SARIF only on a push to
 The SARIF file is `sfsec-report/report.sarif`. Code findings carry
 `force-app/main/default/...` paths and line numbers so GitHub code scanning
 can annotate an SFDX repository.
+
+## Production use
+
+Use a dedicated user. Do not scan with a shared administrator login. Create a
+permission set and assign only that set. The client still refuses every write;
+the permissions are what Salesforce requires before it returns each dataset.
+
+Minimum, so a scan finishes and missing datasets stay `NOT_EVALUATED`:
+
+- API Enabled
+- View Setup and Configuration
+
+Full catalogue, when the org has the feature. The same names are in
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md):
+
+- Modify All Data (Health Check only; Salesforce requires it to read that object)
+- Manage Multi-Factor Authentication in API
+- View All Users
+- Author Apex
+- Customize Application
+- View All Data
+- Manage Users
+- View Event Log Files
+- Transaction Security
+- Manage Encryption Keys
+
+CI should use the JWT bearer flow. Store the consumer key, the private key, and
+the username as secrets. Do not print `sf org display` and do not commit the
+key. `sfsec` does not change the CLI default org.
+
+```bash
+sf org login jwt \
+  --client-id "$SF_CONSUMER_KEY" \
+  --jwt-key-file "$SF_JWT_KEY_FILE" \
+  --username "$SF_USERNAME" \
+  --instance-url https://login.salesforce.com \
+  --alias ci-org
+sfsec scan --target-org ci-org --fail-on high --format sarif,json --out sfsec-report
+```
+
+A token without the CLI is `SFSEC_ACCESS_TOKEN` or `--access-token-stdin`.
+There is no `--access-token` flag. Reports and the snapshot are mode `0600`
+in a directory mode `0700`. Pass `--redact-pii` before a report leaves the
+machine. Login-history addresses are stored as a network prefix either way.
+See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | No unsuppressed finding at or above the fail threshold. |
+| 1 | A finding at or above the threshold, or a new one with `--fail-on-new`. |
+| 2 | Usage, authentication, configuration, or a snapshot or report that cannot be read. |
+| 3 | `--strict`, and at least one dataset status is `error`. The report is still written. |
+| 130 | Interrupted. Output files are not left half-written. |
+
+### Score
+
+The score is 0 to 100. Each evaluated category starts at 100 and loses points
+for unsuppressed findings, capped per rule. The overall score is the rounded
+mean of categories that had a pass or a fail. An unsuppressed critical finding
+limits it to 49. An unsuppressed high finding limits it to 69. Grades are
+A at 90, B at 80, C at 70, D at 60, and F below that. Coverage is the share of
+applicable rules that returned pass or fail. A warning is printed when coverage
+is below 70%. `NOT_EVALUATED` does not lower the score. It lowers coverage.
+
+## Troubleshooting
+
+- `sf` is missing: install the Salesforce CLI, or pass `--instance-url` and
+  `SFSEC_ACCESS_TOKEN`. On Windows the `sf.cmd` shim is resolved with `which`.
+- The instance host is rejected: it must be https and a Salesforce domain
+  (`*.salesforce.com`, `*.force.com`, `*.salesforce-setup.com`,
+  `*.sfcrmproducts.cn`, `*.salesforce.mil`, `*.cloudforce.com`, and Government
+  Cloud hosts). `--allow-custom-host` is the explicit exception. Credentials
+  in the URL are rejected.
+- A corporate proxy: standard `HTTPS_PROXY` is used. Point
+  `SSL_CERT_FILE` or `REQUESTS_CA_BUNDLE` at the corporate CA bundle.
+  Certificate verification cannot be turned off.
+- Daily API limit during the scan: remaining datasets are `error` with reason
+  `api_limit`, and the report is still written. `--strict` then exits 3.
+  `--force` only skips the preflight check that remaining requests are at
+  least 500.
+- A rule is `NOT_EVALUATED`: the reason names the missing dataset or the
+  permission or licence (Experience Cloud, Sites, Shield, Event Monitoring,
+  Health Check, MFA). That is not a scan error.
+- Connected-app metadata returns `UNKNOWN_EXCEPTION` on some orgs. That
+  dataset stays `error`. Other connected-app data may still be present.
+- The output directory is not empty: pass `--overwrite`. A symlink is refused.
+- A baseline from another org or another sfsec major version prints a warning.
+  The diff is still shown. The warning does not include the org id.
+- `--debug` logs at DEBUG and tracebacks do not include local variables.
+  The access token is scrubbed from log lines and exception text.
 
 ## Configuration
 
@@ -143,5 +235,5 @@ from exceptions and logs. Snapshots and reports are written mode `0600`.
 - Health Check fallbacks for session and password settings do not run when
   Health Check risks were collected. The native Health Check rules cover those
   settings instead.
-- This build has not been validated against a live scratch org. That is a
-  later phase.
+- A scratch-org run is recorded in [docs/LIVE_VALIDATION.md](docs/LIVE_VALIDATION.md).
+  Counts there are from that org, not a guarantee for every org.

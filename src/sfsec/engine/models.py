@@ -20,6 +20,7 @@ class Severity(str, Enum):
 
     @property
     def weight(self) -> int:
+        """Points this severity deducts from a category score."""
         return SEVERITY_WEIGHTS[self]
 
     @property
@@ -58,7 +59,7 @@ class Status(str, Enum):
     """Outcome of one rule."""
 
     FAIL = "FAIL"
-    PASS = "PASS"
+    PASS = "PASS"  # noqa: S105
     NOT_EVALUATED = "NOT_EVALUATED"
     ERROR = "ERROR"
 

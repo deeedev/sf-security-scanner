@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0
+
+Production hardening.
+
+- SOAP is parsed with defusedxml, with a body cap, and instance URLs stay on
+  Salesforce hosts unless `--allow-custom-host` is set. TLS cannot be disabled.
+- Console, HTML, Markdown, and CSV escape org-controlled text. HTML reports
+  carry a hash-based Content-Security-Policy.
+- Snapshots mask hardcoded secrets in source bodies. `--redact-pii` applies
+  before analysis, so every report and the snapshot lose usernames, emails,
+  names, and raw login addresses. Login history stores a network prefix.
+- Output directories are private, atomic, and not written through a symlink.
+  `--overwrite` is required for a non-empty directory. `--strict` exits 3
+  after the report when a dataset errored. Ctrl-C exits 130.
+- Large `IN` lists are chunked. Unlicensed features stay not-evaluated with
+  an actionable reason. User and sharing checks follow Salesforce values.
+- CI pins Actions by commit, runs pip-audit and bandit, and tests Python 3.14.
+  mypy is strict. Coverage fails under 90%. The pytest dev dependency is
+  9.0.3 or newer.
+
 ## 0.1.0
 
 First release of the read-only Salesforce org security scanner.

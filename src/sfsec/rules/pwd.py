@@ -61,7 +61,8 @@ def check_length(ctx: RuleContext) -> RuleOutcome:
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if "minimumPasswordLength" not in policies:
         return skip("minimumPasswordLength is not in the snapshot")
     length = as_int(policies.get("minimumPasswordLength"))
@@ -96,6 +97,7 @@ def check_length(ctx: RuleContext) -> RuleOutcome:
     tags=("passwords",),
 )
 def check_complexity(ctx: RuleContext) -> RuleOutcome:
+    """Password complexity is not restricted."""
     return _equals(ctx, "PWD-002", "complexity", {"norestriction"}, "Password complexity is NoRestriction")
 
 
@@ -117,7 +119,8 @@ def check_attempts(ctx: RuleContext) -> RuleOutcome:
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if "maxLoginAttempts" not in policies:
         return skip("maxLoginAttempts is not in the snapshot")
     value = policies.get("maxLoginAttempts")
@@ -155,7 +158,8 @@ def check_lockout(ctx: RuleContext) -> RuleOutcome:
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if "lockoutInterval" not in policies:
         return skip("lockoutInterval is not in the snapshot")
     value = policies.get("lockoutInterval")
@@ -199,10 +203,12 @@ def check_lockout(ctx: RuleContext) -> RuleOutcome:
     tags=("passwords",),
 )
 def check_history(ctx: RuleContext) -> RuleOutcome:
+    """Password history is shorter than 3."""
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if "historyRestriction" not in policies:
         return skip("historyRestriction is not in the snapshot")
     count = _history_count(policies.get("historyRestriction"))
@@ -229,10 +235,12 @@ def check_history(ctx: RuleContext) -> RuleOutcome:
     tags=("passwords",),
 )
 def check_obscure(ctx: RuleContext) -> RuleOutcome:
+    """Secret answer is not obscured."""
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if "obscureSecretAnswer" not in policies:
         return skip("obscureSecretAnswer is not in the snapshot")
     if not as_false(policies.get("obscureSecretAnswer")):
@@ -267,7 +275,8 @@ def check_expiration(ctx: RuleContext) -> RuleOutcome:
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if "expiration" not in policies:
         return skip("expiration is not in the snapshot")
     if _compact(policies.get("expiration")) != "never":
@@ -294,7 +303,8 @@ def _equals(ctx: RuleContext, rule_id: str, key: str, bad: set[str], summary: st
     policies, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert policies is not None
+    if policies is None:
+        return skip("password policies were not collected")
     if key not in policies:
         return skip(f"{key} is not in the snapshot")
     if _compact(policies.get(key)) not in bad:

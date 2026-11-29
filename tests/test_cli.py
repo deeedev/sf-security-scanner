@@ -23,7 +23,7 @@ RUNNER = CliRunner()
 def test_version_rules_and_analyze_exits() -> None:
     version = RUNNER.invoke(cli, ["version"])
     assert version.exit_code == 0
-    assert "sfsec 0.1.0" in version.output
+    assert "sfsec 0.2.0" in version.output
     listed = RUNNER.invoke(cli, ["rules", "list"])
     assert listed.exit_code == 0
     assert "PRIV-001" in listed.output

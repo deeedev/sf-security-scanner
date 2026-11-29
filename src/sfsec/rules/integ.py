@@ -80,6 +80,7 @@ def check_self_authorize(ctx: RuleContext) -> RuleOutcome:
     tags=("oauth",),
 )
 def check_unused_tokens(ctx: RuleContext) -> RuleOutcome:
+    """OAuth tokens unused for too long."""
     window = ctx.config.thresholds.oauth_token_unused_days
     cutoff = ctx.now - timedelta(days=window)
     grouped: dict[str, list[dict[str, Any]]] = {}
@@ -132,6 +133,7 @@ def check_unused_tokens(ctx: RuleContext) -> RuleOutcome:
     tags=("oauth",),
 )
 def check_refresh_policy(ctx: RuleContext) -> RuleOutcome:
+    """Refresh token does not expire."""
     findings = []
     for app in _apps(ctx):
         if not _infinite_refresh(app):
@@ -171,6 +173,7 @@ def check_refresh_policy(ctx: RuleContext) -> RuleOutcome:
     tags=("oauth",),
 )
 def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
+    """Connected app has Full scope and relaxes IP restrictions."""
     findings = []
     for app in _apps(ctx):
         scopes = {scope.lower() for scope in app["scopes"]}
@@ -218,6 +221,7 @@ def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
     tags=("oauth",),
 )
 def check_pkce(ctx: RuleContext) -> RuleOutcome:
+    """Connected app does not require PKCE or a secret for refresh."""
     apps = _apps(ctx)
     if not apps or not any(app["saw_pkce_fields"] for app in apps):
         return skip("PKCE and refresh-secret fields were not in the snapshot")
@@ -373,6 +377,7 @@ def check_packages(ctx: RuleContext) -> RuleOutcome:
     tags=("named-credentials",),
 )
 def check_named_principal(ctx: RuleContext) -> RuleOutcome:
+    """Named credential uses a legacy principal."""
     findings = []
     for record in ctx.records("named_credentials"):
         principal = str(record.get("PrincipalType") or "")

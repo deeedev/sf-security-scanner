@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from sfsec.engine.context import RuleContext
+from sfsec.engine.context import RuleContext as RuleContext  # noqa: PLC0414
 from sfsec.engine.models import (
     AffectedItem,
     Finding,
@@ -70,6 +70,7 @@ def rule(
     """Register a rule at import time. Duplicate ids raise."""
 
     def decorate(fn: RuleFn) -> RuleFn:
+        """Register the wrapped function as a rule and return it."""
         register_rule(
             Rule(
                 id=id,

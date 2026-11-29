@@ -65,18 +65,22 @@ def make_dataset(
 
 
 def unavailable(source: str, reason: str, *, query: str | None = None) -> DatasetSnapshot:
+    """A dataset the org or the user cannot provide."""
     return make_dataset(status="unavailable", source=source, reason=reason[:500], query=query)
 
 
 def errored(source: str, reason: str, *, query: str | None = None) -> DatasetSnapshot:
+    """A dataset that failed for a reason other than the daily API limit."""
     return make_dataset(status="error", source=source, reason=reason[:500], query=query)
 
 
 def api_limit(source: str) -> DatasetSnapshot:
+    """A dataset skipped because the daily API limit was hit."""
     return make_dataset(status="error", source=source, reason="api_limit")
 
 
 def skipped_source(source: str) -> DatasetSnapshot:
+    """A source dataset skipped because --no-source was set."""
     return make_dataset(
         status="skipped",
         source=source,
@@ -118,6 +122,7 @@ class SoqlDataset:
     transform: RecordTransform | None = None
 
     def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         describe, describe_reason = client.describe_with_reason(self.sobject, tooling=self.source == "tooling")
         field_reason = None
         if describe is not None and self.field_check is not None:
@@ -154,8 +159,7 @@ class SoqlDataset:
                 retried = self._retry_without_order(client, ctx, plan)
                 if retried is not None:
                     return retried
-            mapped = from_api_error(self.source, exc, query=plan.soql)
-            return mapped
+            return from_api_error(self.source, exc, query=plan.soql)
         records = project_records(result.records, plan.selected)
         if self.transform is not None:
             records = self.transform(records)

@@ -132,6 +132,7 @@ def check_sharing(ctx: RuleContext) -> RuleOutcome:
     tags=("apex", "injection"),
 )
 def check_injection(ctx: RuleContext) -> RuleOutcome:
+    """Dynamic SOQL or SOSL built from a non-literal."""
     return _scan(ctx, "CODE-002", soql_injection_hits, "dynamic query")
 
 
@@ -158,6 +159,7 @@ def check_injection(ctx: RuleContext) -> RuleOutcome:
     tags=("apex", "fls"),
 )
 def check_crud(ctx: RuleContext) -> RuleOutcome:
+    """Entry-point Apex does not enforce CRUD or FLS."""
     return _scan(ctx, "CODE-003", crud_hits, "missing CRUD/FLS enforcement")
 
 
@@ -258,6 +260,7 @@ def check_secrets(ctx: RuleContext) -> RuleOutcome:
     tags=("apex",),
 )
 def check_ids(ctx: RuleContext) -> RuleOutcome:
+    """Hardcoded Salesforce record id."""
     return _scan(ctx, "CODE-005", hardcoded_id_hits, "hardcoded id")
 
 
@@ -283,6 +286,7 @@ def check_ids(ctx: RuleContext) -> RuleOutcome:
     tags=("visualforce",),
 )
 def check_visualforce(ctx: RuleContext) -> RuleOutcome:
+    """Visualforce output is not encoded."""
     units = [unit for unit in source_units(ctx) if unit["dataset"] in {"visualforce_pages", "visualforce_components"}]
     if not any(unit["dataset"] == "visualforce_pages" for unit in source_units(ctx, ("visualforce_pages",))):
         pages = source_units(ctx, ("visualforce_pages",))
@@ -312,6 +316,7 @@ def check_visualforce(ctx: RuleContext) -> RuleOutcome:
     tags=("lwc", "aura"),
 )
 def check_dom(ctx: RuleContext) -> RuleOutcome:
+    """Aura or LWC DOM XSS sink."""
     units = [unit for unit in source_units(ctx) if unit["dataset"] in {"aura_sources", "lwc_sources"}]
     if not units:
         return skip("source was not collected")
@@ -352,6 +357,7 @@ def check_dom(ctx: RuleContext) -> RuleOutcome:
     tags=("apex",),
 )
 def check_callouts(ctx: RuleContext) -> RuleOutcome:
+    """Apex callout uses an http:// endpoint."""
     return _scan(ctx, "CODE-008", http_callout_hits, "http callout")
 
 
@@ -373,6 +379,7 @@ def check_callouts(ctx: RuleContext) -> RuleOutcome:
     tags=("apex",),
 )
 def check_debug(ctx: RuleContext) -> RuleOutcome:
+    """System.debug logs a sensitive variable."""
     return _scan(ctx, "CODE-009", debug_hits, "debug of a sensitive variable")
 
 
@@ -391,6 +398,7 @@ def check_debug(ctx: RuleContext) -> RuleOutcome:
     tags=("apex",),
 )
 def check_crypto(ctx: RuleContext) -> RuleOutcome:
+    """Apex uses MD5 or SHA-1."""
     return _scan(ctx, "CODE-010", crypto_hits, "weak crypto")
 
 
@@ -413,6 +421,7 @@ def check_crypto(ctx: RuleContext) -> RuleOutcome:
     tags=("apex",),
 )
 def check_redirect(ctx: RuleContext) -> RuleOutcome:
+    """PageReference built from a request parameter."""
     return _scan(ctx, "CODE-011", redirect_hits, "open redirect")
 
 
@@ -434,6 +443,7 @@ def check_redirect(ctx: RuleContext) -> RuleOutcome:
     tags=("apex",),
 )
 def check_api_version(ctx: RuleContext) -> RuleOutcome:
+    """Entry-point class uses an Apex API version older than 45.0."""
     units, outcome = _apex(ctx)
     if outcome is not None:
         return outcome

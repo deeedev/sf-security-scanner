@@ -53,7 +53,8 @@ def check_timeout(ctx: RuleContext) -> RuleOutcome:
     settings, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert settings is not None
+    if settings is None:
+        return skip("session settings were not collected")
     if "sessionTimeout" not in settings:
         return skip("sessionTimeout is not in the snapshot")
     minutes = _timeout_minutes(settings.get("sessionTimeout"))
@@ -89,6 +90,7 @@ def check_timeout(ctx: RuleContext) -> RuleOutcome:
     tags=("session",),
 )
 def check_lock_ip(ctx: RuleContext) -> RuleOutcome:
+    """Sessions are not locked to the IP address."""
     return _false_flag(ctx, "SESS-002", "lockSessionsToIp", "Sessions are not locked to the originating IP address")
 
 
@@ -108,6 +110,7 @@ def check_lock_ip(ctx: RuleContext) -> RuleOutcome:
     tags=("session",),
 )
 def check_lock_domain(ctx: RuleContext) -> RuleOutcome:
+    """Sessions are not locked to the domain."""
     return _false_flag(ctx, "SESS-003", "lockSessionsToDomain", "Sessions are not locked to the first domain")
 
 
@@ -125,6 +128,7 @@ def check_lock_domain(ctx: RuleContext) -> RuleOutcome:
     tags=("session",),
 )
 def check_force_logout(ctx: RuleContext) -> RuleOutcome:
+    """Sessions are not ended when they time out."""
     return _false_flag(ctx, "SESS-004", "forceLogoutOnSessionTimeout", "Session timeout does not force a logout")
 
 
@@ -147,6 +151,7 @@ def check_force_logout(ctx: RuleContext) -> RuleOutcome:
     tags=("session", "clickjack"),
 )
 def check_clickjack(ctx: RuleContext) -> RuleOutcome:
+    """Clickjack protection is disabled."""
     return _any_false(ctx, "SESS-005", _CLICKJACK, "Clickjack protection is disabled")
 
 
@@ -176,7 +181,8 @@ def check_csrf(ctx: RuleContext) -> RuleOutcome:
     settings, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert settings is not None
+    if settings is None:
+        return skip("session settings were not collected")
     present = [key for key in _CSRF if key in settings]
     if not present:
         return RuleOutcome(Status.NOT_EVALUATED, reason="CSRF session settings are not in the snapshot")
@@ -212,6 +218,7 @@ def check_csrf(ctx: RuleContext) -> RuleOutcome:
     tags=("session",),
 )
 def check_http_only(ctx: RuleContext) -> RuleOutcome:
+    """Session cookie is not HttpOnly."""
     return _false_flag(ctx, "SESS-007", "requireHttpOnly", "The session cookie is not marked HttpOnly")
 
 
@@ -234,6 +241,7 @@ def check_http_only(ctx: RuleContext) -> RuleOutcome:
     tags=("session", "xss"),
 )
 def check_xss(ctx: RuleContext) -> RuleOutcome:
+    """XSS or content-sniffing protection is disabled."""
     return _any_false(ctx, "SESS-008", _XSS, "XSS or content-sniffing protection is disabled")
 
 
@@ -255,7 +263,8 @@ def check_autocomplete(ctx: RuleContext) -> RuleOutcome:
     settings, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert settings is not None
+    if settings is None:
+        return skip("session settings were not collected")
     if "enableCacheAndAutocomplete" not in settings:
         return skip("enableCacheAndAutocomplete is not in the snapshot")
     if not as_true(settings.get("enableCacheAndAutocomplete")):
@@ -292,7 +301,8 @@ def check_identity_and_ranges(ctx: RuleContext) -> RuleOutcome:
     settings, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert settings is not None
+    if settings is None:
+        return skip("session settings were not collected")
     identity = "identityConfirmationOnEmailChange" in settings
     enforce = "enforceIpRangesEveryRequest" in settings
     if not identity and not enforce:
@@ -331,6 +341,7 @@ def check_identity_and_ranges(ctx: RuleContext) -> RuleOutcome:
     tags=("session",),
 )
 def check_https_and_relogin(ctx: RuleContext) -> RuleOutcome:
+    """HTTPS or re-login after Login As is not required."""
     return _any_false(ctx, "SESS-011", ("requireHttps", "forceRelogin"), "HTTPS or Login As re-login is not required")
 
 
@@ -348,7 +359,8 @@ def _false_flag(ctx: RuleContext, rule_id: str, key: str, summary: str) -> RuleO
     settings, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert settings is not None
+    if settings is None:
+        return skip("session settings were not collected")
     if key not in settings:
         return skip(f"{key} is not in the snapshot")
     if not as_false(settings.get(key)):
@@ -360,7 +372,8 @@ def _any_false(ctx: RuleContext, rule_id: str, keys: tuple[str, ...], summary: s
     settings, outcome = _ready(ctx)
     if outcome is not None:
         return outcome
-    assert settings is not None
+    if settings is None:
+        return skip("session settings were not collected")
     present = [key for key in keys if key in settings]
     if not present:
         return skip(", ".join(keys) + " are not in the snapshot")
@@ -395,4 +408,5 @@ def _timeout_minutes(value: Any) -> int | None:
 
 
 def re_key(value: str) -> str:
+    """Lowercase letters and digits, for session-timeout labels."""
     return "".join(character for character in value.lower() if character.isalnum())

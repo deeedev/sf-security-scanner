@@ -90,6 +90,7 @@ def project_connected_app(record: dict[str, Any]) -> dict[str, Any]:
 
 
 def project_cors(record: dict[str, Any]) -> dict[str, Any]:
+    """Keep the CORS full name and URL pattern."""
     return {"fullName": record.get("fullName"), "urlPattern": record.get("urlPattern")}
 
 
@@ -122,6 +123,7 @@ class MetadataDataset:
         self.depends_on: tuple[str, ...] = ()
 
     def collect(self, client: SalesforceClient, ctx: Any) -> Any:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
         try:
             names = list(self.full_names) if self.full_names else _listed_names(client, self.metadata_type)
             if not names:

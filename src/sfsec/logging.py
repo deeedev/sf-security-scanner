@@ -14,6 +14,7 @@ class ScrubFormatter(logging.Formatter):
     """Formatter that scrubs session ids and bearer tokens from the final line."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Scrub secrets out of the formatted log line."""
         return scrub_text(super().format(record))
 
 

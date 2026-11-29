@@ -296,6 +296,7 @@ def _matches(rule: Rule, tokens: set[str]) -> bool:
 
 def _sort_results(results: list[RuleResult]) -> list[RuleResult]:
     def result_key(result: RuleResult) -> tuple[int, str]:
+        """Sort by the worst finding severity, then by rule id."""
         if result.findings:
             rank = min(SEVERITY_SORT.get(finding.severity.value, 9) for finding in result.findings)
         else:

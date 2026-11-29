@@ -56,10 +56,8 @@ def clean_source(source: str, *, language: str = "apex", strings: bool = True) -
 
 def line_of(source: str, index: int) -> tuple[int, str]:
     """1-based line number and a snippet of at most 160 characters."""
-    if index < 0:
-        index = 0
-    if index > len(source):
-        index = len(source)
+    index = max(index, 0)
+    index = min(index, len(source))
     line_number = source.count("\n", 0, index) + 1
     start = source.rfind("\n", 0, index) + 1
     end = source.find("\n", index)

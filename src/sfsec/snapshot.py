@@ -160,11 +160,11 @@ def prepare_output_dir(path: str | Path, *, overwrite: bool) -> Path:
             raise ConfigError(f"{directory} exists and is not a directory")
         if any(directory.iterdir()) and not overwrite:
             raise ConfigError(f"{directory} is not empty; pass --overwrite to replace its reports")
-        os.chmod(directory, 0o700)
+        directory.chmod(0o700)
         return directory
     directory.parent.mkdir(parents=True, exist_ok=True)
     directory.mkdir(mode=0o700)
-    os.chmod(directory, 0o700)
+    directory.chmod(0o700)
     return directory
 
 
@@ -200,8 +200,8 @@ def _write_private(path: Path, text: str) -> None:
             handle.write(text)
         if _is_symlink(path):
             raise ConfigError(f"refusing to write through symlink {path}")
-        os.replace(tmp, path)
-        os.chmod(path, 0o600)
+        tmp.replace(path)
+        path.chmod(0o600)
     except BaseException:
         if tmp.exists():
             tmp.unlink()

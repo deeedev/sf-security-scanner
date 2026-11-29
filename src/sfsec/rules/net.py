@@ -204,6 +204,7 @@ def check_csp(ctx: RuleContext) -> RuleOutcome:
     tags=("cors",),
 )
 def check_cors(ctx: RuleContext) -> RuleOutcome:
+    """CORS allowed origin is overly broad."""
     findings = []
     for record in ctx.records("cors_origins"):
         pattern = str(record.get("urlPattern") or record.get("UrlPattern") or record.get("fullName") or "")
@@ -239,6 +240,7 @@ def check_cors(ctx: RuleContext) -> RuleOutcome:
     tags=("named-credentials",),
 )
 def check_named_http(ctx: RuleContext) -> RuleOutcome:
+    """Named credential uses http://."""
     findings = []
     for record in ctx.records("named_credentials"):
         endpoint = str(record.get("Endpoint") or "")

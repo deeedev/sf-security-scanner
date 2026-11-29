@@ -22,7 +22,7 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | SEC-12 | medium | `src/sfsec/client/http.py` | fixed (SSL context, never disabled, `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`, `trust_env`; `tests/test_client.py`) |
 | SEC-13 | medium | `src/sfsec/analyzers/limits.py` | fixed (1,000,000 character cap; 200 KB input finishes under 2 s; `tests/test_analyzers.py`) |
 | SEC-14 | medium | `src/sfsec/snapshot.py` | fixed (64 MiB cap, symlink refusal, non-object JSON is `SnapshotError`; `tests/test_output_safety.py`) |
-| SEC-15 | medium | `.github/workflows/ci.yml:15` | confirmed |
+| SEC-15 | medium | `.github/workflows/ci.yml` | fixed (Actions pinned by commit, workflow `contents: read`, `security-events: write` only on the upload job, Dependabot, pip-audit, bandit, Python 3.14) |
 | PRV-01 | high | `src/sfsec/collect/redact.py` | fixed (federation ids, audit display, every report; `tests/test_privacy.py`) |
 | PRV-02 | medium | `src/sfsec/collect/datasets/standard.py` | fixed (unused fields dropped, login IPs always /24, public URL stays host-only) |
 | PRV-03 | medium | `docs/PRIVACY.md` | fixed |
@@ -40,9 +40,9 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | EDGE-30 | low | `src/sfsec/engine/runner.py` | fixed (different org or tool major version warns; the diff still runs; org ids are not printed) |
 | RULE-31 | medium | `src/sfsec/rules/auth.py` | fixed (OWD values, Health Check risk aliases, user types, frozen users still count; `tests/test_edge.py`) |
 | RULE-32 | medium | `src/sfsec/rules/code.py` | fixed (test classes excluded from CODE-002/003/009; multiline and quoted-annotation fixtures) |
-| QUAL-33 | medium | `pyproject.toml:56` | confirmed |
-| QUAL-34 | low | repo root | confirmed |
-| QUAL-35 | low | `README.md` | confirmed |
+| QUAL-33 | medium | `pyproject.toml` | fixed (`strict = true`, Ruff S/PTH/RET/PL/TRY/ERA, coverage fail-under 90, version 0.2.0) |
+| QUAL-34 | low | repo root | fixed (`CONTRIBUTING.md`, `.pre-commit-config.yaml`, `docs/THREAT_MODEL.md`) |
+| QUAL-35 | low | `README.md` | fixed (scanning-user permissions, JWT bearer, secrets, exit codes, score, troubleshooting) |
 
 ## Checklist
 

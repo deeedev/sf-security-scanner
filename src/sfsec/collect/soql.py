@@ -1,4 +1,8 @@
-"""Describe-driven SOQL. Only fields present on describe are selected."""
+"""Describe-driven SOQL. Only fields present on describe are selected.
+
+Interpolated SOQL uses describe field names, ``soql_id``, or ``soql_literal``.
+Those lines carry ``# nosec B608`` because the values are not raw user text.
+"""
 
 from __future__ import annotations
 
@@ -78,7 +82,7 @@ def plan_soql(
             )
     if not selected:
         return SoqlPlan("", [], _unique(missing), f"no queryable fields on {sobject}")
-    soql = f"SELECT {', '.join(selected)} FROM {sobject}"
+    soql = f"SELECT {', '.join(selected)} FROM {sobject}"  # nosec B608
     if where:
         soql += f" WHERE {where}"
     order = _order_clause(order_by, field_names, selected)

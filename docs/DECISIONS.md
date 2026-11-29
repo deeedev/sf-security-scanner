@@ -354,10 +354,11 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   with every character except digits, `T`, and `Z` removed.
 - `--save-snapshot` is the default and writes `snapshot.json` in that
   directory at mode `0600`. `--no-save-snapshot` skips the file.
-- `scan` does not take `--strict`. A dataset that errors is stored on the
-  snapshot and the report still finishes. Exit 3 stays on `collect --strict`.
-  Exit 0 and 1 follow `--fail-on` / `--fail-on-new`. Exit 2 is usage, auth,
-  config, or a report file that is not JSON or does not match the report model.
+- `scan --strict` and `collect --strict` exit 3 after the report is written
+  when any dataset status is `error`. Without `--strict` the report still
+  finishes and exit 0 or 1 follows `--fail-on` / `--fail-on-new`. Exit 2 is
+  usage, auth, config, or a report file that is not JSON or does not match
+  the report model. Ctrl-C exits 130 and does not leave a partial output file.
 - `--fail-on-new` without `--baseline` is rejected before any network call.
 - `sfsec diff OLD NEW` treats NEW as the current report and OLD as the
   baseline. It prints the fingerprint diff and exits 0. It does not apply
@@ -773,3 +774,29 @@ text strip email addresses as well as session ids and bearer tokens.
   query `UserLicense`; a missing licence is not treated as an integration
   user. Frozen users stay in privilege and administrator findings. Inactive
   users and a permission set with no active assignee do not.
+
+## Phase 6 — quality and supply chain
+
+- mypy runs with `strict = true`. `yaml` stays on an explicit
+  `ignore_missing_imports` override because it ships no stubs.
+  `types-defusedxml` covers the SOAP parser.
+- Ruff adds `S`, `PTH`, `RET`, `PL`, `TRY`, and `ERA`. Ignored as noisy for
+  this code: `PLR0911`, `PLR0912`, `PLR0913`, `PLR0915`, `PLR2004`,
+  `TRY003`, `TRY300`, `TRY301`, and `PLC0415`. Tests ignore assert and
+  fixture-secret rules. Click commands ignore `PLR0917`.
+- SOQL built from describe field names, `soql_id`, or `soql_literal` is
+  marked `# nosec B608`. Those values are checked before interpolation.
+  Bandit still warns that the comment did not match a finding; running with
+  `--ignore-nosec` shows the eight `B608` hits, so the comments are what
+  keeps `bandit -r src -ll` clean.
+- Coverage fails under 90%. The version string lives only in
+  `src/sfsec/version.py`. This release is 0.2.0.
+- GitHub Actions are pinned to full commit SHAs. The workflow grants
+  `contents: read`. `security-events: write` is only on the SARIF upload
+  job. Dependabot watches pip and GitHub Actions. CI runs `pip-audit` and
+  `bandit -r src -ll`, and the test matrix includes Python 3.14.
+- `scan --strict` exits 3. That replaces the earlier note that only
+  `collect --strict` did.
+- `pip-audit` is run with `--skip-editable` because this package is not on
+  PyPI. The pytest dev extra is `>=9.0.3,<10` so PYSEC-2026-1845 is not
+  installed. Runtime dependencies were already inside a clean audit.

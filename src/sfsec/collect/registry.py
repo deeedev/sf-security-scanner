@@ -18,7 +18,9 @@ class Dataset(Protocol):
     sobject: str | None
     metadata_type: str | None
 
-    def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot: ...
+    def collect(self, client: SalesforceClient, ctx: Any) -> DatasetSnapshot:
+        """Read this dataset. A failure is stored on the snapshot and is not raised."""
+        ...
 
 
 _DATASETS: dict[str, Dataset] = {}
@@ -39,6 +41,7 @@ def all_datasets() -> list[Dataset]:
 
 
 def get_dataset(name: str) -> Dataset:
+    """Return the collector registered under this name."""
     return _DATASETS[name]
 
 

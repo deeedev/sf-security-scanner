@@ -63,6 +63,7 @@ def _guard(fn: F) -> F:
 
     @wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
+        """Run the command and turn expected failures into exit codes."""
         try:
             return fn(*args, **kwargs)
         except (AuthError, ConfigError, SnapshotError, CollectionError, SalesforceApiError) as exc:
@@ -79,6 +80,7 @@ def _remember_flag(name: str) -> Callable[[click.Context, click.Parameter, bool]
     """Record a subcommand --debug or --quiet without hiding the global flag."""
 
     def callback(ctx: click.Context, _param: click.Parameter, value: bool) -> bool:
+        """Store the flag on the Click context and apply it immediately."""
         if value:
             ctx.ensure_object(dict)
             ctx.obj[name] = True
@@ -104,7 +106,7 @@ def _verbosity(fn: F) -> F:
         callback=_remember_flag("debug"),
         help="Log at DEBUG. Rule errors include a scrubbed traceback.",
     )(fn)
-    return fn
+    return fn  # noqa: RET504
 
 
 def main() -> None:
@@ -278,7 +280,7 @@ def scan_command(
 )
 @click.pass_context
 @_guard
-def collect_command(ctx: click.Context, **options: Any) -> None:
+def collect_command(ctx: click.Context, /, **options: Any) -> None:
     """Collect a snapshot. The client cannot send write requests."""
     _check_limits(options["concurrency"], options["max_records"])
     credentials, client = _connect(options)
@@ -326,7 +328,7 @@ def collect_command(ctx: click.Context, **options: Any) -> None:
 )
 @click.pass_context
 @_guard
-def analyze_command(ctx: click.Context, **options: Any) -> None:
+def analyze_command(ctx: click.Context, /, **options: Any) -> None:
     """Analyse a snapshot. No network calls."""
     chosen = _parse_formats(options["formats"])
     if options["fail_on_new"] and not options["baseline"]:
@@ -371,7 +373,7 @@ def analyze_command(ctx: click.Context, **options: Any) -> None:
 )
 @click.pass_context
 @_guard
-def doctor_command(ctx: click.Context, **options: Any) -> None:
+def doctor_command(ctx: click.Context, /, **options: Any) -> None:
     """Check connectivity, limits, and whether each dataset can be described."""
     del ctx
     credentials, client = _connect(options)

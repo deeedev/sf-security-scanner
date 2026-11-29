@@ -19,5 +19,4 @@ def scrub_text(text: str, secrets: tuple[str, ...] = ()) -> str:
             text = text.replace(secret, "***")
     text = SESSION_ID_RE.sub("***SESSION***", text)
     text = BEARER_RE.sub("Bearer ***", text)
-    text = EMAIL_RE.sub("[redacted-email]", text)
-    return text
+    return EMAIL_RE.sub("[redacted-email]", text)

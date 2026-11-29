@@ -12,7 +12,7 @@ _LOADED = False
 
 def load_datasets() -> None:
     """Register section 5 datasets. Safe to call more than once."""
-    global _LOADED
+    global _LOADED  # noqa: PLW0603
     if _LOADED and all_datasets():
         return
     if not all_datasets():

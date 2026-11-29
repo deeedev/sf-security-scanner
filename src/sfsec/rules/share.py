@@ -72,6 +72,7 @@ def check_external_sensitive(ctx: RuleContext) -> RuleOutcome:
     tags=("sharing",),
 )
 def check_internal_write(ctx: RuleContext) -> RuleOutcome:
+    """Internal default access is Public Read/Write on a sensitive object."""
     return failed(_default_findings(ctx, "SHARE-002", external=False, sensitive_only=True, custom_only=False))
 
 
@@ -96,6 +97,7 @@ def check_internal_write(ctx: RuleContext) -> RuleOutcome:
     tags=("sharing",),
 )
 def check_custom_external(ctx: RuleContext) -> RuleOutcome:
+    """Custom object external access is not Private."""
     return failed(_default_findings(ctx, "SHARE-003", external=True, sensitive_only=False, custom_only=True))
 
 

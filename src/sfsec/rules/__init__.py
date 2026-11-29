@@ -7,7 +7,7 @@ _LOADED = False
 
 def load_rules() -> None:
     """Import rule modules once so their decorators register them."""
-    global _LOADED
+    global _LOADED  # noqa: PLW0603
     if _LOADED:
         return
     from sfsec.rules import (  # noqa: F401

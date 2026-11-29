@@ -15,6 +15,7 @@ import ssl
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
@@ -90,7 +91,7 @@ class SalesforceClient:
         self.api_version = credentials.api_version
         self._refresh = refresh
         self._sleeper = sleeper or _default_sleep
-        self._rng = rng or random.Random()
+        self._rng: random.Random = rng or random.Random()  # noqa: S311
         self.max_retries = max_retries
         self.api_calls = 0
         self.daily_limit_exhausted = False
@@ -119,6 +120,7 @@ class SalesforceClient:
         self._http = httpx.Client(**kwargs)
 
     def close(self) -> None:
+        """Close the underlying HTTP client."""
         self._http.close()
 
     def __enter__(self) -> SalesforceClient:
@@ -411,7 +413,8 @@ class SalesforceClient:
             logger.debug("refreshed salesforce session after HTTP 401")
 
     def _backoff(self, attempt: int) -> float:
-        base = min(8.0, 0.5 * (2**attempt))
+        power = 0.5 * (2.0**attempt)
+        base = 8.0 if power > 8.0 else power
         return base + (self._rng.random() * 0.25 * base)
 
     def _is_daily_limit(self, response: httpx.Response) -> bool:
@@ -561,7 +564,7 @@ def tls_context(env: Mapping[str, str] | None = None) -> ssl.SSLContext:
     source = env if env is not None else os.environ
     bundle = source.get("SSL_CERT_FILE", "").strip() or source.get("REQUESTS_CA_BUNDLE", "").strip()
     if bundle:
-        if not os.path.isfile(bundle):
+        if not Path(bundle).is_file():
             raise ConfigError(f"CA bundle {bundle} does not exist")
         return ssl.create_default_context(cafile=bundle)
     return ssl.create_default_context()

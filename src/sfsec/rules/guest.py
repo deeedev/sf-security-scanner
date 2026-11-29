@@ -161,6 +161,7 @@ def check_guest_objects(ctx: RuleContext) -> RuleOutcome:
     tags=("guest",),
 )
 def check_guest_api(ctx: RuleContext) -> RuleOutcome:
+    """Guest profile has API Enabled."""
     return _guest_permission(ctx, "GUEST-003", "PermissionsApiEnabled", "API Enabled")
 
 
@@ -393,6 +394,7 @@ def check_network_options(ctx: RuleContext) -> RuleOutcome:
     tags=("guest", "flows"),
 )
 def check_guest_flows(ctx: RuleContext) -> RuleOutcome:
+    """Flows are runnable by a guest profile."""
     guests = {permset["Id"]: permset for permset in ctx.guest_permission_sets() if permset.get("Id")}
     findings = []
     for row in ctx.records("setup_entity_access"):
