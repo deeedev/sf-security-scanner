@@ -2,6 +2,8 @@
 
 The transport allows GET, plus POST only to /services/Soap/m/<version> when the body
 operation is listMetadata, readMetadata, or describeMetadata. SOQL must start with SELECT.
+An absolute URL is sent only when it is https and its host and port are the instance
+URL, so the access token never leaves that host.
 """
 
 from __future__ import annotations
@@ -82,9 +84,12 @@ class SalesforceClient:
         self._lock = threading.Lock()
         self._describe_cache: dict[tuple[bool, str], tuple[dict[str, Any] | None, str | None]] = {}
         self._metadata_describe: dict[str, Any] | None = None
+        # Reject a non-https instance before the bearer token is attached to a client.
+        self._instance = _require_https_instance(credentials.instance_url)
+        self._origin = _url_origin(self._instance)
         timeout = httpx.Timeout(120.0, connect=10.0)
         kwargs: dict[str, Any] = {
-            "base_url": credentials.instance_url.rstrip("/"),
+            "base_url": str(self._instance).rstrip("/"),
             "headers": {
                 "Authorization": f"Bearer {credentials.reveal_token()}",
                 "Accept": "application/json",
@@ -321,6 +326,7 @@ class SalesforceClient:
             return response
 
     def _enforce(self, method: str, path: str, content: bytes | None) -> None:
+        self._assert_same_origin(path)
         verb = method.upper()
         path_only = _path_only(path)
         if verb == "GET":
@@ -332,6 +338,24 @@ class SalesforceClient:
         operation = soap_operation(content)
         if operation not in ALLOWED_SOAP_OPERATIONS:
             raise ReadOnlyViolation(f"SOAP operation {operation or 'unknown'} is not allowed")
+
+    def _assert_same_origin(self, raw: str) -> None:
+        """Refuse any absolute URL whose scheme, host, or port is not the instance.
+
+        Relative paths stay on the client base URL. A URL that carries a host
+        (including a protocol-relative URL) is checked before the request is
+        built, so the Authorization header cannot be attached to another host.
+        """
+        try:
+            target = httpx.URL(raw)
+        except httpx.InvalidURL as exc:
+            raise ReadOnlyViolation("request URL is not valid") from exc
+        if not target.is_absolute_url and not target.host:
+            return
+        if target.scheme != "https" or not target.host:
+            raise ReadOnlyViolation("request URL must use https on the instance host")
+        if _url_origin(target) != self._origin:
+            raise ReadOnlyViolation("request URL host does not match the instance URL")
 
     def _refresh_token(self) -> None:
         if self._refresh is None:
@@ -438,6 +462,23 @@ def _decode_json(response: httpx.Response, secrets: tuple[str, ...]) -> Any:
     except Exception as exc:
         snippet = scrub_text(response.text[:300], secrets)
         raise SalesforceApiError(response.status_code, "BAD_RESPONSE", snippet or "invalid JSON") from exc
+
+
+def _require_https_instance(value: str) -> httpx.URL:
+    """The instance URL is the only host that may receive the access token."""
+    try:
+        url = httpx.URL(value)
+    except httpx.InvalidURL as exc:
+        raise ReadOnlyViolation("instance URL must be https") from exc
+    if url.scheme != "https" or not url.host:
+        raise ReadOnlyViolation("instance URL must be https")
+    return url
+
+
+def _url_origin(url: httpx.URL) -> tuple[str, int]:
+    """Host and port. An omitted https port is 443, matching httpx normalisation."""
+    port = url.port if url.port is not None else 443
+    return (url.host, port)
 
 
 def _path_only(path: str) -> str:

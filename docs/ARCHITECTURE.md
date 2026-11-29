@@ -41,7 +41,10 @@ describes, and queries used by the collectors. SOAP metadata
 (`client/metadata_soap.py`) is limited to `listMetadata`, `readMetadata`,
 and `describeMetadata`. Any other method, or a SOAP body that is not one of
 those three, raises `ReadOnlyViolation` before the request is sent.
-Redirects are not followed.
+Redirects are not followed. The instance URL must be https. An absolute
+request URL is sent only when its scheme is https and its host and port
+match that instance, so pagination cannot carry the access token to another
+host.
 
 Retries cover transport errors, HTTP 429 and 503, and
 `REQUEST_LIMIT_EXCEEDED`. A daily API limit is not retried. The message is

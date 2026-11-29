@@ -8,12 +8,13 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-from tests.conftest import make_credentials, session_token
+from pydantic import SecretStr
 
 from sfsec.auth import Credentials
 from sfsec.client.http import SalesforceClient, negotiate_api_version
 from sfsec.client.metadata_soap import parse_soap_response, read_records
 from sfsec.errors import DailyApiLimitExceeded, ReadOnlyViolation, SalesforceApiError
+from tests.conftest import make_credentials, session_token
 
 FIXTURES = Path(__file__).parent / "fixtures" / "http"
 
@@ -22,6 +23,77 @@ def _client(creds: Credentials | None = None, **kwargs: object) -> SalesforceCli
     options = {"sleeper": lambda _seconds: None, "rng": random.Random(1)}
     options.update(kwargs)
     return SalesforceClient(creds or make_credentials(), **options)  # type: ignore[arg-type]
+
+
+def test_absolute_next_records_url_on_the_instance_is_followed() -> None:
+    first = {
+        "totalSize": 2,
+        "done": False,
+        "records": [{"Id": "001000000000001", "Name": "One"}],
+        "nextRecordsUrl": "https://EXAMPLE.TEST/services/data/v62.0/query/next-page",
+    }
+    second = {"totalSize": 2, "done": True, "records": [{"Id": "001000000000002", "Name": "Two"}]}
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://example.test/services/data/v62.0/query").mock(return_value=httpx.Response(200, json=first))
+        router.get("https://example.test/services/data/v62.0/query/next-page").mock(
+            return_value=httpx.Response(200, json=second)
+        )
+        client = _client()
+        result = client.execute_query("SELECT Id, Name FROM Account")
+        client.close()
+    assert [row["Name"] for row in result.records] == ["One", "Two"]
+
+
+def test_absolute_url_on_another_host_is_refused_before_send() -> None:
+    hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hosts.append(request.url.host)
+        return httpx.Response(
+            200,
+            json={
+                "totalSize": 2,
+                "done": False,
+                "records": [{"Id": "001000000000001"}],
+                "nextRecordsUrl": "https://evil.test/services/data/v62.0/query/stolen",
+            },
+        )
+
+    with respx.mock(assert_all_called=False) as router:
+        router.get(url__regex=r"https://example\.test/.*").mock(side_effect=handler)
+        stolen = router.get(url__regex=r"https://evil\.test/.*").mock(return_value=httpx.Response(200, json={}))
+        client = _client()
+        with pytest.raises(ReadOnlyViolation, match="host does not match"):
+            client.query("SELECT Id FROM Account")
+        with pytest.raises(ReadOnlyViolation, match="host does not match"):
+            client._request("GET", "https://evil.test/services/data/v62.0/limits")
+        with pytest.raises(ReadOnlyViolation, match="host does not match"):
+            client._request("GET", "https://example.test.evil/services/data/v62.0/limits")
+        with pytest.raises(ReadOnlyViolation, match="host does not match"):
+            client._request("GET", "https://example.test:8443/services/data/v62.0/limits")
+        with pytest.raises(ReadOnlyViolation, match="https"):
+            client._request("GET", "http://example.test/services/data/v62.0/limits")
+        with pytest.raises(ReadOnlyViolation, match="https"):
+            client._request("GET", "//evil.test/services/data/v62.0/limits")
+        soap = (
+            b'<?xml version="1.0"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            b"<soapenv:Body><met:readMetadata></met:readMetadata></soapenv:Body></soapenv:Envelope>"
+        )
+        with pytest.raises(ReadOnlyViolation, match="host does not match"):
+            client._request("POST", "https://evil.test/services/Soap/m/62.0", content=soap)
+        client.close()
+    assert hosts == ["example.test"]
+    assert stolen.call_count == 0
+
+
+def test_http_instance_url_is_refused_before_a_client_exists() -> None:
+    creds = Credentials(
+        access_token=SecretStr("test-token-value"),
+        instance_url="http://example.test",
+        api_version="62.0",
+    )
+    with pytest.raises(ReadOnlyViolation, match="https"):
+        _client(creds)
 
 
 def test_pagination_follows_next_records_url() -> None:
