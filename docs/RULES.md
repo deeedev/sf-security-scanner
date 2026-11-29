@@ -137,7 +137,7 @@ Active users with Modify All Data who have no registered MFA method. A Federatio
 - **Requires:** users, permission_sets, permission_set_assignments, profiles_metadata
 - **Tags:** network
 
-Profiles assigned to users with Modify All Data, View All Data, Author Apex, or Manage Users that have no login IP ranges in profile metadata.
+Profiles of active users with Modify All Data, View All Data, Author Apex, or Manage Users that have no login IP ranges in profile metadata. A profile nobody active holds is not listed.
 
 **Risk.** Without a login IP range, those users can authenticate from any network once they have a password or a session.
 
@@ -477,7 +477,7 @@ Inventory of active sites and live networks. The finding is informational and gi
 - **Requires:** object_permissions, permission_sets, users, permission_set_assignments
 - **Tags:** guest, sharing
 
-One finding per guest permission set and object. View All or Modify All on any object is critical, create/edit/delete on any object is critical, and read on a sensitive object is high.
+One finding per guest permission set and object. View All or Modify All on any object is critical, create/edit/delete on any object is critical, and read on a sensitive object is high. A guest profile counts when any active guest user or any active site or network exists. Any other permission set counts only when an active guest user holds it.
 
 **Risk.** Guest users are unauthenticated. Object permissions on that profile are reachable by anyone who can open the Experience Cloud site.
 
@@ -494,7 +494,7 @@ One finding per guest permission set and object. View All or Modify All on any o
 - **Requires:** permission_sets, users, permission_set_assignments
 - **Tags:** guest
 
-A guest permission set with PermissionsApiEnabled.
+A guest permission set with PermissionsApiEnabled. A guest profile counts when any active guest user or any active site or network exists. Any other set counts only when an active guest user holds it.
 
 **Risk.** API access lets an unauthenticated caller query the objects the guest profile can read, outside the site UI.
 
@@ -511,7 +511,7 @@ A guest permission set with PermissionsApiEnabled.
 - **Requires:** permission_sets, users, permission_set_assignments
 - **Tags:** guest
 
-Guest permission sets with View All Users, View All Data, Modify All Data, or a permission whose name matches View All Lookup Record Names. Only fields present on the record are considered.
+Guest permission sets with View All Users, View All Data, Modify All Data, or a permission whose name matches View All Lookup Record Names. Only fields present on the record are considered. A guest profile counts when any active guest user or any active site or network exists. Any other set counts only when an active guest user holds it.
 
 **Risk.** Those permissions let a guest read users or every record, or resolve names the sharing model would have hidden.
 
@@ -528,7 +528,7 @@ Guest permission sets with View All Users, View All Data, Modify All Data, or a 
 - **Requires:** setup_entity_access, apex_classes, permission_sets, users, permission_set_assignments
 - **Tags:** guest, apex
 
-Apex classes granted to a guest profile. without sharing is critical. An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high.
+Apex classes granted to a guest profile. without sharing is critical. An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high. A guest profile counts when any active guest user or any active site or network exists. Any other set counts only when an active guest user holds it.
 
 **Risk.** Guest-callable Apex runs for anyone who can open the site. without sharing ignores record security inside that class.
 
@@ -545,7 +545,7 @@ Apex classes granted to a guest profile. without sharing is critical. An @AuraEn
 - **Requires:** field_permissions_guest, permission_sets, users, permission_set_assignments
 - **Tags:** guest, fls
 
-Count of guest-readable fields on sensitive objects, including PII-looking names (Email, Phone, MobilePhone, Birthdate, and SSN-like custom fields).
+Count of guest-readable fields on sensitive objects, including PII-looking names (Email, Phone, MobilePhone, Birthdate, and SSN-like custom fields). A guest profile counts when any active guest user or any active site or network exists. Any other set counts only when an active guest user holds it.
 
 **Risk.** Readable fields on Account or Contact are returned to anyone who can open the site, including fields that identify a person.
 
@@ -579,7 +579,7 @@ On active networks, self-registration is informational, guest file access or gue
 - **Requires:** setup_entity_access, permission_sets, users, permission_set_assignments
 - **Tags:** guest, flows
 
-SetupEntityAccess rows of type FlowDefinition whose parent is a guest permission set.
+SetupEntityAccess rows of type FlowDefinition whose parent is a guest permission set. A guest profile counts when any active guest user or any active site or network exists. Any other set counts only when an active guest user holds it.
 
 **Risk.** A flow the guest profile can run may update records or call Apex without another check.
 
@@ -885,7 +885,7 @@ Trusted IP ranges on the org (networkAccess.ipRanges). A range larger than 65536
 - **Requires:** profiles_metadata
 - **Tags:** network
 
-Profile login IP ranges use the same size thresholds as the org trusted ranges, including critical for the full address space.
+Profile login IP ranges use the same size thresholds as the org trusted ranges, including critical for the full address space. When users were collected, a profile is skipped only when its name matches a profile-owned permission set that no active user holds.
 
 **Risk.** A profile range of the whole internet lets every user on that profile sign in from anywhere the password works.
 
@@ -1072,7 +1072,7 @@ Active users who can manage users, assign permission sets, or manage profiles, b
 - **Requires:** permission_sets, permission_set_assignments, users
 - **Tags:** profiles
 
-Profile-owned permission sets with Modify All Data whose profile name is not System Administrator. When profile metadata is present, only profiles marked custom are reported.
+Profile-owned permission sets with Modify All Data whose profile name is not System Administrator and that have at least one active user. When profile metadata is present, only profiles marked custom are reported.
 
 **Risk.** A cloned admin profile keeps Modify All Data under a name that reviews and Health Check do not treat as the standard admin.
 
@@ -1106,7 +1106,7 @@ Export Reports is a finding when more than half of active internal users hold it
 - **Requires:** object_permissions, permission_sets, users, permission_set_assignments
 - **Tags:** sharing
 
-Permission sets that do not grant Modify All Data, and that are not guest profiles, still fail when they grant View All or Modify All on a sensitive object.
+One finding per permission set that has at least one active assignee, does not grant Modify All Data, and is not a guest profile, when it grants View All or Modify All on a sensitive object. Each object is an affected item with view_all and modify_all flags. A profile-owned set is included when an active user's profile matches it.
 
 **Risk.** View All Records on Account or Contact ignores sharing for that object even when the user is not an administrator.
 
@@ -1140,7 +1140,7 @@ Active users who hold PermissionsBypassMFAForUiLogins. The rule is not evaluated
 - **Requires:** permission_sets, permission_set_assignments, users
 - **Tags:** permission-sets
 
-Assignments of a permission set that grants a powerful system permission, when the assignment has an ExpirationDate field and the value is blank. The rule is not evaluated when the field was not collected.
+Assignments of a permission set that grants a powerful system permission to an active user, when the assignment has an ExpirationDate field and the value is blank. An inactive assignee is not a finding. The rule is not evaluated when the field was not collected.
 
 **Risk.** A permanent assignment of a powerful permission set has no built-in end date, so access survives the project that justified it.
 

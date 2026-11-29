@@ -133,8 +133,8 @@ def check_admin_mfa(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.MEDIUM,
     requires=("users", "permission_sets", "permission_set_assignments", "profiles_metadata"),
     description=(
-        "Profiles assigned to users with Modify All Data, View All Data, Author Apex, or Manage Users "
-        "that have no login IP ranges in profile metadata."
+        "Profiles of active users with Modify All Data, View All Data, Author Apex, or Manage Users "
+        "that have no login IP ranges in profile metadata. A profile nobody active holds is not listed."
     ),
     risk=(
         "Without a login IP range, those users can authenticate from any network once they have a password or a "

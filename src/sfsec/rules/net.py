@@ -64,7 +64,8 @@ def check_org_ranges(ctx: RuleContext) -> RuleOutcome:
     requires=("profiles_metadata",),
     description=(
         "Profile login IP ranges use the same size thresholds as the org trusted ranges, including critical for the "
-        "full address space."
+        "full address space. When users were collected, a profile is skipped only when its name matches a "
+        "profile-owned permission set that no active user holds."
     ),
     risk=(
         "A profile range of the whole internet lets every user on that profile sign in from anywhere the password "
@@ -78,9 +79,12 @@ def check_org_ranges(ctx: RuleContext) -> RuleOutcome:
     tags=("network",),
 )
 def check_profile_ranges(ctx: RuleContext) -> RuleOutcome:
+    """A profile nobody holds is skipped only when that link is positive. An unknown name is kept."""
     findings = []
     for record in ctx.records("profiles_metadata"):
         name = str(record.get("fullName") or "profile")
+        if ctx.profile_is_unassigned(name):
+            continue
         findings.extend(_range_findings("NET-002", name, ip_ranges(record.get("loginIpRanges")), profile=name))
     return failed(findings)
 

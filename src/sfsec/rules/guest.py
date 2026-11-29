@@ -83,7 +83,9 @@ def check_guest_inventory(ctx: RuleContext) -> RuleOutcome:
     description=(
         "One finding per guest permission set and object. View All or Modify All "
         "on any object is critical, create/edit/delete on any object is critical, "
-        "and read on a sensitive object is high."
+        "and read on a sensitive object is high. A guest profile counts when any "
+        "active guest user or any active site or network exists. Any other permission "
+        "set counts only when an active guest user holds it."
     ),
     risk=(
         "Guest users are unauthenticated. Object permissions on that profile are "
@@ -144,7 +146,11 @@ def check_guest_objects(ctx: RuleContext) -> RuleOutcome:
     category="Guest Access",
     severity=Severity.HIGH,
     requires=("permission_sets", "users", "permission_set_assignments"),
-    description="A guest permission set with PermissionsApiEnabled.",
+    description=(
+        "A guest permission set with PermissionsApiEnabled. A guest profile counts when any "
+        "active guest user or any active site or network exists. Any other set counts only "
+        "when an active guest user holds it."
+    ),
     risk="API access lets an unauthenticated caller query the objects the guest profile can read, outside the site UI.",
     remediation=(
         "Open Setup > Digital Experiences > All Sites > Workspaces > Administration > Members and open the guest "
@@ -167,7 +173,8 @@ def check_guest_api(ctx: RuleContext) -> RuleOutcome:
     description=(
         "Guest permission sets with View All Users, View All Data, Modify All Data, "
         "or a permission whose name matches View All Lookup Record Names. Only fields present on the record "
-        "are considered."
+        "are considered. A guest profile counts when any active guest user or any active site or network "
+        "exists. Any other set counts only when an active guest user holds it."
     ),
     risk=(
         "Those permissions let a guest read users or every record, or resolve names the sharing model would have "
@@ -211,7 +218,9 @@ def check_guest_powerful(ctx: RuleContext) -> RuleOutcome:
     requires=("setup_entity_access", "apex_classes", "permission_sets", "users", "permission_set_assignments"),
     description=(
         "Apex classes granted to a guest profile. without sharing is critical. "
-        "An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high."
+        "An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high. "
+        "A guest profile counts when any active guest user or any active site or network exists. "
+        "Any other set counts only when an active guest user holds it."
     ),
     risk=(
         "Guest-callable Apex runs for anyone who can open the site. without sharing ignores record security "
@@ -265,7 +274,9 @@ def check_guest_apex(ctx: RuleContext) -> RuleOutcome:
     requires=("field_permissions_guest", "permission_sets", "users", "permission_set_assignments"),
     description=(
         "Count of guest-readable fields on sensitive objects, including PII-looking names "
-        "(Email, Phone, MobilePhone, Birthdate, and SSN-like custom fields)."
+        "(Email, Phone, MobilePhone, Birthdate, and SSN-like custom fields). A guest profile counts "
+        "when any active guest user or any active site or network exists. Any other set counts only "
+        "when an active guest user holds it."
     ),
     risk=(
         "Readable fields on Account or Contact are returned to anyone who can open the site, including fields that "
@@ -368,7 +379,11 @@ def check_network_options(ctx: RuleContext) -> RuleOutcome:
     category="Guest Access",
     severity=Severity.MEDIUM,
     requires=("setup_entity_access", "permission_sets", "users", "permission_set_assignments"),
-    description="SetupEntityAccess rows of type FlowDefinition whose parent is a guest permission set.",
+    description=(
+        "SetupEntityAccess rows of type FlowDefinition whose parent is a guest permission set. "
+        "A guest profile counts when any active guest user or any active site or network exists. "
+        "Any other set counts only when an active guest user holds it."
+    ),
     risk="A flow the guest profile can run may update records or call Apex without another check.",
     remediation=(
         "Open the guest profile from Setup > Digital Experiences > All Sites and remove flows from Enabled "

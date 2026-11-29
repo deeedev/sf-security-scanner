@@ -381,14 +381,18 @@ When Health Check is unavailable (no Modify All Data), the fallback rules run ag
 - **PRIV-006** Users who can escalate privileges (ManageUsers, AssignPermissionSets,
   ManageProfilesPermissionsets) but are not full admins (no ModifyAllData). medium.
 - **PRIV-007** Custom profiles with ModifyAllData whose name is not "System
-  Administrator" (cloned admin profiles). medium.
+  Administrator" (cloned admin profiles) and that have at least one active
+  assignee. medium.
 - **PRIV-008** Export Reports held by more than 50% of active internal users. low.
-- **PRIV-009** Non-admin permission sets with ViewAllRecords/ModifyAllRecords on a
-  sensitive object (T: sensitive_objects). medium.
+- **PRIV-009** Non-admin permission sets and profile-owned permission sets that
+  have at least one active assignee, with ViewAllRecords/ModifyAllRecords on a
+  sensitive object (T: sensitive_objects). One finding per permission set. Each
+  sensitive object is an affected item carrying view_all and modify_all. medium.
 - **PRIV-010** Users holding "Bypass MFA for UI logins" style permissions if any such
   field exists on describe (`PermissionsBypassMFAForUiLogins`). high.
-- **PRIV-011** Permission set assignments with no expiration on privileged permission
-  sets (informational unless ExpirationDate field exists and is unused). info.
+- **PRIV-011** Permission set assignments to active users with no expiration on
+  privileged permission sets (informational unless ExpirationDate field exists
+  and is unused). An inactive assignee is not a finding. info.
 
 ### USER — User hygiene
 - **USER-001** Active users with no login in T days (default 90). medium.
@@ -407,7 +411,8 @@ When Health Check is unavailable (no Modify All Data), the fallback rules run ag
   FederationIdentifier (SSO users excluded, with the assumption stated in the finding).
   high. NOT_EVALUATED if `mfa_methods` unavailable (needs Manage MFA in API).
 - **AUTH-002** Admin users (ModifyAllData) without MFA methods. critical.
-- **AUTH-003** Profiles of privileged users without login IP ranges. medium.
+- **AUTH-003** Profiles of active privileged users without login IP ranges. A
+  profile with no active privileged user is not a finding. medium.
 - **AUTH-004** SAML SSO configs using SHA-1 request signing, or with SAML version < 2.0.
   medium.
 - **AUTH-005** Auth providers with a registration handler but no execution user, or
@@ -454,6 +459,9 @@ From `security_settings.passwordPolicies`.
   any range > 65 536 addresses high; `0.0.0.0-255.255.255.255` critical. Use `ipaddress`
   module, support IPv4 and IPv6.
 - **NET-002** Profile login IP ranges that are overly broad (same thresholds). high.
+  When users were collected, a profile is skipped only when its metadata name
+  matches a profile-owned permission set that no active user holds. An unmatched
+  name is still reported.
 - **NET-003** Remote site settings with `DisableProtocolSecurity = true` high; active
   `http://` endpoints medium.
 - **NET-004** CSP trusted sites: wildcard host (`*` or `*.tld`-level), `http://`, or
@@ -476,7 +484,10 @@ From `security_settings.passwordPolicies`.
 
 ### GUEST — Experience Cloud / Sites guest access
 Guest permission sets = profile-owned permission sets whose `Profile.UserType = 'Guest'`
-plus permission sets assigned to any user with `UserType = 'Guest'`.
+plus permission sets assigned to an active user with `UserType = 'Guest'`.
+A guest profile counts as assigned when any active guest user exists, or when any
+site is Active or any network is Live, Active, or under construction. An inactive
+guest user does not count. A permission set nobody holds is not a finding.
 - **GUEST-001** Inventory of active sites/networks with guest access. info (always emits
   when any are active, gives context for the rest).
 - **GUEST-002** Guest object permissions: Read on a sensitive object high;

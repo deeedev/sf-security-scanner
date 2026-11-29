@@ -529,3 +529,53 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - PRIV-009 does not list the seeded permission set. That set has Modify All
   Data, which the rule skips so PRIV-003 can report it. The medium findings
   are other permission sets on the configured sensitive objects.
+
+## Review fixes — active assignees
+
+A permission set or profile that no active user holds cannot expose the org.
+`RuleContext.active_assignees` is the shared test. An active user holds a set
+when `User.ProfileId` matches a profile-owned permission set, or when
+`permission_set_assignments` names that set (or its permission set group) and
+`AssigneeId` is an active user. `IsActive` must be boolean true. An assignee
+who is not in the users dataset does not count.
+
+Guest profiles are the exception. They count as assigned when any active guest
+user exists, or when any site is Active or any network is Live, Active, or
+under construction. That is org-wide: one active site makes every guest
+profile count, because the snapshot does not link a site to one profile. Any
+other permission set counts only when an active guest user is assigned it.
+An inactive guest does not. Collection still reads every guest profile's
+field permissions; the filter is applied when the rule runs. A missing sites
+or networks dataset is not treated as an active site.
+
+NET-002 skips a metadata profile only when users were collected and the
+`fullName` is tied to a profile-owned permission set with no active assignee.
+The tie is the fullName, the profile label, or a standard metadata alias
+(`Admin`, `Standard`, `ReadOnly`, `SolutionManager`, `MarketingProfile`,
+`ContractManager`, `StandardAul`). An unknown fullName is still reported.
+AUTH-003 matches `Profile.Name` to metadata `fullName` and does not use that
+alias map, so a standard profile stored as `Admin` can look like it has no
+login IP ranges. That mismatch was already there and is unchanged.
+
+Rules that apply the filter:
+
+- PRIV-003 already required an active assignee for non-profile sets. It now
+  uses `active_assignees`. Profile-owned sets stay out of this rule.
+- PRIV-007 requires an active assignee on the cloned profile.
+- PRIV-009 requires an active assignee, including a profile-owned set held
+  through `ProfileId`. One finding per permission set. Each sensitive object
+  is an affected item whose detail is `view_all=<bool>, modify_all=<bool>`.
+  The id is `<permission set id>:<object>`. Rows for the same object are
+  merged with OR. Guest profiles and sets with Modify All Data stay excluded.
+- PRIV-011 ignores an assignment whose assignee is not an active user.
+- AUTH-003 already lists only profiles of active privileged users.
+- GUEST-002, GUEST-003, GUEST-004, GUEST-005, GUEST-006, and GUEST-008 use
+  `guest_permission_sets`, which applies the guest rule above.
+- NET-002 uses `profile_is_unassigned` as described above.
+
+Rules that read permission sets or profiles and do not need a second filter,
+because they already count only active users (an unassigned set grants
+nothing): PRIV-001, PRIV-002, PRIV-004, PRIV-005, PRIV-006, PRIV-008,
+PRIV-010, AUTH-002, and USER-002. GUEST-001 and GUEST-007 describe sites and
+networks, not a permission set. AUTH-001 and AUTH-004 through AUTH-006 do
+not judge permission sets.

@@ -85,8 +85,12 @@ still run. `duration_ms` is always 0 so two runs of the same snapshot
 produce the same JSON. The analysis clock defaults to `collected_at`.
 
 `engine/context.py` builds indexes once: effective permissions (profile
-permission set, direct assignments, and permission-set groups), guest
-permission sets, and active internal users.
+permission set, direct assignments, and permission-set groups), which active
+users hold each permission set, guest permission sets, and active internal
+users. A set is held when an active user's profile matches it or a
+permission-set assignment names it. Guest profiles also count when any active
+guest user or active site exists. Rules that judge a permission set or profile
+skip one that nobody holds. `docs/DECISIONS.md` lists which rules do that.
 
 Scoring starts at 100 and deducts unsuppressed `FAIL` findings, capped per
 rule at twice that rule's weight, floored at 0. Grades are A/B/C/D/F at

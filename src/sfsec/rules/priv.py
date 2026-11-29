@@ -128,7 +128,7 @@ def check_powerful_permsets(ctx: RuleContext) -> RuleOutcome:
         granted = granted_names(permset) & set(POWER_PERMS)
         if not granted:
             continue
-        holders = _assignees(ctx, permset)
+        holders = ctx.active_assignees(permset)
         if not holders:
             continue
         high = "PermissionsModifyAllData" in granted or "PermissionsAuthorApex" in granted
@@ -279,8 +279,9 @@ def check_privilege_escalation(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.MEDIUM,
     requires=_REQUIRES,
     description=(
-        "Profile-owned permission sets with Modify All Data whose profile name is not System Administrator. "
-        "When profile metadata is present, only profiles marked custom are reported."
+        "Profile-owned permission sets with Modify All Data whose profile name is not System Administrator "
+        "and that have at least one active user. When profile metadata is present, only profiles marked custom "
+        "are reported."
     ),
     risk=(
         "A cloned admin profile keeps Modify All Data under a name that reviews and Health Check do not treat as the "
@@ -303,6 +304,8 @@ def check_cloned_admin_profiles(ctx: RuleContext) -> RuleOutcome:
         if not as_true(permset.get("IsOwnedByProfile")) or not isinstance(permset.get("Id"), str):
             continue
         if "PermissionsModifyAllData" not in granted_names(permset):
+            continue
+        if not ctx.active_assignees(permset):
             continue
         name = profile_name(permset)
         if name == "System Administrator" or name in seen:
@@ -364,8 +367,10 @@ def check_export_reports(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.MEDIUM,
     requires=("object_permissions", "permission_sets", "users", "permission_set_assignments"),
     description=(
-        "Permission sets that do not grant Modify All Data, and that are not guest profiles, "
-        "still fail when they grant View All or Modify All on a sensitive object."
+        "One finding per permission set that has at least one active assignee, does not grant "
+        "Modify All Data, and is not a guest profile, when it grants View All or Modify All on a "
+        "sensitive object. Each object is an affected item with view_all and modify_all flags. "
+        "A profile-owned set is included when an active user's profile matches it."
     ),
     risk=(
         "View All Records on Account or Contact ignores sharing for that object even when the user is not an "
@@ -379,16 +384,20 @@ def check_export_reports(ctx: RuleContext) -> RuleOutcome:
     tags=("sharing",),
 )
 def check_object_view_all(ctx: RuleContext) -> RuleOutcome:
-    """Guest object rights are reported by GUEST-002, not here."""
+    """Guest object rights are reported by GUEST-002, not here. One finding per permission set."""
     by_id = {permset["Id"]: permset for permset in ctx.records("permission_sets") if isinstance(permset.get("Id"), str)}
     sensitive = sensitive_names(ctx)
-    findings = []
+    grouped: dict[str, dict[str, tuple[bool, bool]]] = {}
     for perm in ctx.records("object_permissions"):
         parent = perm.get("ParentId")
+        if not isinstance(parent, str):
+            continue
         permset = by_id.get(parent)
         if permset is None or is_guest_permset(permset):
             continue
         if "PermissionsModifyAllData" in granted_names(permset):
+            continue
+        if not ctx.active_assignees(permset):
             continue
         sobject = str(perm.get("SobjectType") or "")
         if sobject.lower() not in sensitive:
@@ -397,14 +406,35 @@ def check_object_view_all(ctx: RuleContext) -> RuleOutcome:
         modify_all = as_true(perm.get("PermissionsModifyAllRecords"))
         if not view_all and not modify_all:
             continue
+        current = grouped.setdefault(parent, {}).get(sobject, (False, False))
+        grouped[parent][sobject] = (current[0] or view_all, current[1] or modify_all)
+    findings = []
+    for parent in sorted(grouped):
+        permset = by_id[parent]
         label = permset_label(permset)
-        item_id = str(perm.get("Id") or f"{parent}:{sobject}")
+        objects = grouped[parent]
+        affected = [
+            AffectedItem(
+                type="ObjectPermissions",
+                id=f"{parent}:{sobject}",
+                name=sobject,
+                detail=f"view_all={str(flags[0]).lower()}, modify_all={str(flags[1]).lower()}",
+            )
+            for sobject, flags in sorted(objects.items())
+        ]
         findings.append(
             build_finding(
                 registered("PRIV-009"),
-                summary=f"{label} can view or modify all {sobject} records",
-                affected=[AffectedItem(type="ObjectPermissions", id=item_id, name=sobject, detail=label)],
-                evidence={"total": 1, "view_all": view_all, "modify_all": modify_all},
+                summary=f"{label} can view or modify all records on {len(affected)} sensitive object(s)",
+                affected=affected,
+                evidence={
+                    "total": len(affected),
+                    "assignees": len(ctx.active_assignees(permset)),
+                    "objects": [
+                        {"sobject": sobject, "view_all": flags[0], "modify_all": flags[1]}
+                        for sobject, flags in sorted(objects.items())
+                    ],
+                },
             )
         )
     return failed(findings)
@@ -453,9 +483,9 @@ def check_mfa_bypass(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.INFO,
     requires=_REQUIRES,
     description=(
-        "Assignments of a permission set that grants a powerful system permission, "
+        "Assignments of a permission set that grants a powerful system permission to an active user, "
         "when the assignment has an ExpirationDate field and the value is blank. "
-        "The rule is not evaluated when the field was not collected."
+        "An inactive assignee is not a finding. The rule is not evaluated when the field was not collected."
     ),
     risk=(
         "A permanent assignment of a powerful permission set has no built-in end date, so access survives the project "
@@ -480,8 +510,11 @@ def check_assignment_expiry(ctx: RuleContext) -> RuleOutcome:
         for permset in ctx.records("permission_sets")
         if isinstance(permset.get("Id"), str) and granted_names(permset) & set(POWER_PERMS)
     }
+    active_ids = {user["Id"] for user in active_users(ctx)}
     flagged = []
     for row in assignments:
+        if row.get("AssigneeId") not in active_ids:
+            continue
         if "ExpirationDate" not in row or row.get("ExpirationDate"):
             continue
         permset = privileged.get(row.get("PermissionSetId"))
@@ -522,20 +555,6 @@ def _count_permission(
         affected=[user_item(user, permission) for user in holders],
         evidence={"total": len(holders), "threshold": threshold},
     )
-
-
-def _assignees(ctx: RuleContext, permset: dict[str, Any]) -> list[dict[str, Any]]:
-    wanted: set[str] = set()
-    permset_id = permset.get("Id")
-    group_id = permset.get("PermissionSetGroupId")
-    for row in ctx.records("permission_set_assignments"):
-        assignee = row.get("AssigneeId")
-        if not isinstance(assignee, str):
-            continue
-        if row.get("PermissionSetId") == permset_id or (group_id and row.get("PermissionSetGroupId") == group_id):
-            wanted.add(assignee)
-    users = {user["Id"]: user for user in active_users(ctx)}
-    return [users[user_id] for user_id in sorted(wanted) if user_id in users]
 
 
 def _integration_user(ctx: RuleContext, user: dict[str, Any]) -> bool:

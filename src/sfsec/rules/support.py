@@ -219,13 +219,8 @@ def range_endpoints(record: dict[str, Any]) -> tuple[str, str] | None:
 
 
 def experience_active(ctx: RuleContext) -> bool:
-    for site in ctx.records("sites"):
-        if str(site.get("Status") or "").lower() == "active":
-            return True
-    for network in ctx.records("networks"):
-        if str(network.get("Status") or "").lower() in {"live", "active", "underconstruction"}:
-            return True
-    return False
+    """A site or network the guest rules treat as live. See RuleContext.experience_active."""
+    return ctx.experience_active()
 
 
 def recent_enough(value: Any, now: datetime, days: int) -> bool:
