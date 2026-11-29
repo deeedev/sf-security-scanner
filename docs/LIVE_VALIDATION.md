@@ -144,12 +144,23 @@ is gitignored. The default org was not changed.
 Rules that did not fail on either org are validated by the insecure and
 hardened fixtures and by `docs/LIVE_TESTING_GUIDE.md`.
 
+This table is that scan. `GUEST-002` and `SHARE-004` were scored before the
+shipped least-privilege change, so their `top critical` cells are not the
+current severities. The note column states what the shipped rules do.
+`GUEST-009` was added after this scan and has no row. A guest-enabled
+Visualforce page whose controller or extension is `without sharing` is
+critical. An `@AuraEnabled` or `@RemoteAction` method without `with sharing`
+or `inherited sharing` is high. A class that declares either keyword, a page
+with no controller or extension, and the platform login and error pages are
+not findings. The check reads the page grant and the class body. It does not
+request the site.
+
 | Rule | Scratch expected | Scratch actual | Exp expected | Exp actual | Note |
 | --- | --- | --- | --- | --- | --- |
 | AUTH-002 | FAIL x1 (top critical) | FAIL x1 (top critical) | FAIL x1 (top critical) | FAIL x1 (top critical) | Same MFA dataset. An admin without a method is the top severity. |
-| GUEST-002 | PASS | PASS | FAIL x3 (top critical) | FAIL x3 (top critical) | Guest object permissions, including Read on Account and Contact. |
-| GUEST-005 | PASS | PASS | FAIL x1 (top critical) | FAIL x1 (top critical) | Guest profile can run SFSEC_Vuln_GuestController (without sharing). |
-| SHARE-004 | PASS | PASS | FAIL x1 (top critical) | FAIL x1 (top critical) | Criteria guest share. The guestUser value is the site nickname. |
+| GUEST-002 | PASS | PASS | FAIL x3 (top critical) | FAIL x3 (top critical) | Phase 7 count, before least privilege. Shipped: Read or Create on a sensitive object is medium; Edit or Delete is high; View All or Modify All is critical. Read, and Create on any other object, is not a finding. The seed grants Read on Account and Contact. |
+| GUEST-005 | PASS | PASS | FAIL x1 (top critical) | FAIL x1 (top critical) | Shipped: `without sharing` is critical. An `@AuraEnabled` or `@RemoteAction` method without `with sharing` or `inherited sharing` is high. A class that declares either keyword is not a finding. The seed runs SFSEC_Vuln_GuestController, which is `without sharing`. |
+| SHARE-004 | PASS | PASS | FAIL x1 (top critical) | FAIL x1 (top critical) | Phase 7 count, before least privilege. Shipped: no criteria is critical; access above Read is high; criteria-based Read on a sensitive object is medium; criteria-based Read on any other object is not a finding. The seed is criteria-based Read on Account. The guestUser value is the site nickname. |
 | AUTH-001 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | mfa_methods is ok after SFSEC_Scanner. Seeded users have no MFA method. |
 | CODE-001 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |
 | CODE-002 | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) | FAIL x1 (top high) |  |

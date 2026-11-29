@@ -486,9 +486,12 @@ From `security_settings.passwordPolicies`.
   (Public Read/Write) on sensitive objects. medium.
 - **SHARE-003** Custom objects with ExternalSharingModel != Private. medium (high if any
   active site).
-- **SHARE-004** Sharing rules shared to guest users (`sharedTo.guestUser`) critical; to
-  `allPartnerUsers`/`allCustomerPortalUsers` medium; to `allInternalUsers` with
-  `accessLevel` Edit on sensitive objects low.
+- **SHARE-004** A guest user sharing rule with no criteria shares every record of that
+  object and is critical. Guest sharing above Read is high. A criteria-based Read rule
+  on a sensitive object is medium. A criteria-based Read rule on any other object is not
+  a finding. `allPartnerUsers` or `allCustomerPortalUsers` is medium. `allInternalUsers`
+  with Edit on a sensitive object is low. The guest audience is the `guestUser` element,
+  including when its value is the site nickname.
 
 ### GUEST — Experience Cloud / Sites guest access
 Guest permission sets = profile-owned permission sets whose `Profile.UserType = 'Guest'`
@@ -498,15 +501,16 @@ site is Active or any network is Live, Active, or under construction. An inactiv
 guest user does not count. A permission set nobody holds is not a finding.
 - **GUEST-001** Inventory of active sites/networks with guest access. info (always emits
   when any are active, gives context for the rest).
-- **GUEST-002** Guest object permissions: Read on a sensitive object high;
-  Create/Edit/Delete on any object critical; ViewAllRecords/ModifyAllRecords on any object
-  critical. One finding per (guest permset, object).
+- **GUEST-002** One finding per guest permission set and object. Read on an object
+  outside `sensitive_objects` is not a finding. Create on such an object is not a finding.
+  Read or Create on a sensitive object is medium. Edit or Delete is high. View All
+  Records or Modify All Records is critical.
 - **GUEST-003** Guest profile with API Enabled (`PermissionsApiEnabled`). high.
 - **GUEST-004** Guest with ViewAllUsers, ViewAllData, ModifyAllData, or "View All
   Lookup Record Names" style permissions found on describe. critical.
-- **GUEST-005** Apex classes granted to a guest profile (SetupEntityAccess) that are
-  `without sharing` (critical) or have `@AuraEnabled`/`@RemoteAction` methods without
-  `with sharing`/`inherited sharing` (high). Cross-references the Apex analyzer.
+- **GUEST-005** Apex classes granted to a guest profile (SetupEntityAccess). `without
+  sharing` is critical. An `@AuraEnabled` or `@RemoteAction` method without `with sharing`
+  or `inherited sharing` is high. A class that declares either keyword is not a finding.
 - **GUEST-006** Guest field permissions: count of readable fields on sensitive objects,
   list PII-looking fields (Email, Phone, MobilePhone, Birthdate, SSN-like custom names).
   medium.
@@ -515,6 +519,13 @@ guest user does not count. A permission set nobody holds is not a finding.
   Only for fields that exist on describe.
 - **GUEST-008** Flows runnable by guest profiles (SetupEntityAccess FlowDefinition).
   medium (inventory + review).
+- **GUEST-009** Visualforce pages granted to a guest profile. A controller or extension
+  that is `without sharing` is critical. An `@AuraEnabled` or `@RemoteAction` method
+  without `with sharing` or `inherited sharing` is high. A class that declares either
+  keyword is not a finding. A page with no controller or extension is not a finding.
+  Platform login and error pages are ignored. The controller does not need Enabled Apex
+  Class Access, so GUEST-005 does not see it. The check reads the page grant and the
+  class body already in the snapshot. It does not request the site.
 
 ### INTEG — Integrations, connected apps, certificates, packages
 - **INTEG-001** Connected apps where all users may self-authorize
@@ -720,9 +731,8 @@ only the summary line.
 
 - Dev Hub alias: **`DeveloperSF`** (already authenticated in the local `sf` CLI).
   Scratch org alias: **`sfsec-scratch`**, duration 7 days. This is the **only** org the
-  build may connect to. Never run any command against other aliases
-  (`GovTech Assignment`, `sfDeveloper`, `partialSB`, `Agentforce1`, `SimplyGo Org`) and
-  never change the default org (`--target-org` explicitly on every command).
+  build may connect to. Never run a command against any other alias, and never change
+  the default org (`--target-org` explicitly on every command).
 - `testorg/` is an SFDX project:
   - `config/project-scratch-def.json`: Developer edition, features `Communities`,
     `Sites` (if creation fails due to features, retry without them and record it),
