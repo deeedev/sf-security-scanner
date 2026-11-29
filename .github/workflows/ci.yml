@@ -47,7 +47,7 @@ jobs:
           python -m venv /tmp/sfsec-wheel
           /tmp/sfsec-wheel/bin/pip install dist/*.whl
           /tmp/sfsec-wheel/bin/sfsec version
-          /tmp/sfsec-wheel/bin/sfsec analyze tests/fixtures/snapshots/insecure_org.json --format json,sarif --out /tmp/x
+          /tmp/sfsec-wheel/bin/sfsec analyze tests/fixtures/snapshots/insecure_org.json --format json,sarif --out /tmp/x --fail-on none
       - name: Upload SARIF
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: github/codeql-action/upload-sarif@v3
