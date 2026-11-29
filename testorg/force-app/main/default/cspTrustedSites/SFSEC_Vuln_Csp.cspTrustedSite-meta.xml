@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CspTrustedSite xmlns="http://soap.sforce.com/2006/04/metadata">
-    <canAccessAnyNamespace>false</canAccessAnyNamespace>
     <context>All</context>
-    <description>SFSEC vuln wildcard script source</description>
-    <endpointUrl>https://*.com</endpointUrl>
+    <description>SFSEC vuln top-level wildcard</description>
+    <endpointUrl>http://insecure.example.com</endpointUrl>
     <isActive>true</isActive>
     <isApplicableToConnectSrc>true</isApplicableToConnectSrc>
     <isApplicableToFontSrc>false</isApplicableToFontSrc>
     <isApplicableToFrameSrc>false</isApplicableToFrameSrc>
     <isApplicableToImgSrc>false</isApplicableToImgSrc>
     <isApplicableToMediaSrc>false</isApplicableToMediaSrc>
-    <isApplicableToScriptSrc>true</isApplicableToScriptSrc>
     <isApplicableToStyleSrc>false</isApplicableToStyleSrc>
 </CspTrustedSite>

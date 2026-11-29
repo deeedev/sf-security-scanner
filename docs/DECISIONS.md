@@ -415,6 +415,21 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - `sfsec scan` exit 1 is a successful seed when findings are at or above
   `high`. Exit 2 or 3 fails the script. Reports go to `reports/scratch`,
   which is gitignored.
+- Connected app creation is disabled on this Dev Hub (`You can't create a
+  connected app`). `connectedApps/SFSEC_Vuln_App.connectedApp-meta.xml` stays
+  in the project as the intended shape. `testorg/.forceignore` excludes it
+  so the rest of the deploy can succeed. No OAuth token is minted.
+- CORS rejects `*`, `http://`, and `https://*`. A wildcard must sit in front
+  of a second-level domain. The seeded origin is `https://*.example.com`.
+- CSP rejects `https://*.com`. `http://insecure.example.com` is accepted.
+  `IsApplicableToScriptSrc` and `canAccessAnyNamespace` are not on
+  `CspTrustedSite` at API 62.0 or 68.0. The object has `CanAccessCamera` and
+  `CanAccessMicrophone` instead. `lwc:dom="manual"` is rejected on the root
+  template and is set on a child element. `AuthorApex` and `ModifyAllData`
+  deploy only with the platform's dependency permissions, which are included
+  on `SFSEC_Vuln_Superuser`.
+- `sf org display` reports API 68.0 for this scratch org. `sfsec` still
+  requests 62.0 and keeps the minimum of that and the org maximum.
 - A trusted IP range of `0.0.0.0-255.255.255.255` is rejected at org
   creation: the platform allows at most 2^24 addresses across all ranges.
   The seeded range is `0.0.0.0-0.1.0.0` (65537 addresses), which is above the

@@ -1,0 +1,3 @@
+# Connected app creation is blocked on this Dev Hub. The metadata stays in
+# the project so the intended shape is visible; deploy skips it.
+force-app/main/default/connectedApps/**
