@@ -336,8 +336,10 @@ class SalesforceClient:
         if not SOAP_PATH_RE.match(path_only):
             raise ReadOnlyViolation(f"POST {path_only} is not allowed")
         operation = soap_operation(content)
+        if operation is None:
+            raise ReadOnlyViolation("SOAP Body must contain exactly one operation")
         if operation not in ALLOWED_SOAP_OPERATIONS:
-            raise ReadOnlyViolation(f"SOAP operation {operation or 'unknown'} is not allowed")
+            raise ReadOnlyViolation(f"SOAP operation {operation} is not allowed")
 
     def _assert_same_origin(self, raw: str) -> None:
         """Refuse any absolute URL whose scheme, host, or port is not the instance.

@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 from sfsec.auth import Credentials
 from sfsec.client.http import SalesforceClient, negotiate_api_version
-from sfsec.client.metadata_soap import parse_soap_response, read_records
+from sfsec.client.metadata_soap import parse_soap_response, read_records, soap_operation
 from sfsec.errors import DailyApiLimitExceeded, ReadOnlyViolation, SalesforceApiError
 from tests.conftest import make_credentials, session_token
 
@@ -244,8 +244,37 @@ def test_read_only_blocks_writes_before_send() -> None:
             body = soap.replace(b"create", operation.encode())
             with pytest.raises(ReadOnlyViolation):
                 client._request("POST", "/services/Soap/m/62.0", content=body)
+        empty = (
+            b'<?xml version="1.0"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            b"<soapenv:Body></soapenv:Body></soapenv:Envelope>"
+        )
+        several = (
+            b'<?xml version="1.0"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" '
+            b'xmlns:met="http://soap.sforce.com/2006/04/metadata"><soapenv:Body>'
+            b"<met:readMetadata></met:readMetadata><met:create></met:create>"
+            b"</soapenv:Body></soapenv:Envelope>"
+        )
+        two_bodies = (
+            b'<?xml version="1.0"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            b"<soapenv:Body><met:readMetadata></met:readMetadata></soapenv:Body>"
+            b"<soapenv:Body><met:listMetadata></met:listMetadata></soapenv:Body>"
+            b"</soapenv:Envelope>"
+        )
+        for body in (empty, several, two_bodies, b"not-xml", b""):
+            with pytest.raises(ReadOnlyViolation, match="exactly one operation"):
+                client._request("POST", "/services/Soap/m/62.0", content=body)
         client.close()
-    assert route.call_count == 0
+        assert route.call_count == 0
+    one = (
+        b'<?xml version="1.0"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" '
+        b'xmlns:met="http://soap.sforce.com/2006/04/metadata">'
+        b"<soapenv:Body><met:readMetadata></met:readMetadata></soapenv:Body></soapenv:Envelope>"
+    )
+    assert soap_operation(one) == "readMetadata"
+    assert soap_operation(several) is None
+    assert soap_operation(empty) is None
+    assert soap_operation(two_bodies) is None
+    assert soap_operation(b"not-xml") is None
 
 
 def test_soap_parsing_single_and_repeated_children() -> None:

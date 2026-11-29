@@ -42,19 +42,25 @@ def local_name(tag: str) -> str:
 
 
 def soap_operation(body: bytes | None) -> str | None:
-    """Return the metadata operation element inside SOAP Body, or None."""
+    """Return the operation when SOAP Body has exactly one element child.
+
+    None means the body is missing, not XML, has no single Body, or that Body
+    does not contain exactly one element. A second child is refused even when
+    the first child is an allowed operation. Callers do not send None.
+    """
     if not body:
         return None
     try:
         root = ET.fromstring(body)
     except ET.ParseError:
         return None
-    for element in root.iter():
-        if local_name(element.tag) != "Body":
-            continue
-        for child in list(element):
-            return local_name(child.tag)
-    return None
+    bodies = [element for element in root.iter() if local_name(element.tag) == "Body"]
+    if len(bodies) != 1:
+        return None
+    children = [child for child in list(bodies[0]) if isinstance(child.tag, str)]
+    if len(children) != 1:
+        return None
+    return local_name(children[0].tag)
 
 
 def build_envelope(operation: str, session_id: str, inner_xml: str) -> bytes:

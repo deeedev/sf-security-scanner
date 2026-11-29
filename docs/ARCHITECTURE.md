@@ -39,8 +39,9 @@ when a target org can be refreshed.
 `client/http.py` is httpx. Public reads are versions, limits, sObject
 describes, and queries used by the collectors. SOAP metadata
 (`client/metadata_soap.py`) is limited to `listMetadata`, `readMetadata`,
-and `describeMetadata`. Any other method, or a SOAP body that is not one of
-those three, raises `ReadOnlyViolation` before the request is sent.
+and `describeMetadata`. Any other method, or a SOAP Body that does not
+contain exactly one of those three operations, raises `ReadOnlyViolation`
+before the request is sent.
 Redirects are not followed. The instance URL must be https. An absolute
 request URL is sent only when its scheme is https and its host and port
 match that instance, so pagination cannot carry the access token to another

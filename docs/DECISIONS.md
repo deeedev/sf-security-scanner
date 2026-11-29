@@ -43,7 +43,8 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - Public `get()` is limited to versions, limits, sobjects, and describes. SOQL and SOAP
   use the internal request path. Anything other than GET, or a POST that is not
   `listMetadata` / `readMetadata` / `describeMetadata` on `/services/Soap/m/<version>`,
-  raises `ReadOnlyViolation` before the request is sent. Redirects are not followed.
+  raises `ReadOnlyViolation` before the request is sent. The SOAP Body must
+  contain exactly one element child. Redirects are not followed.
   An absolute URL is sent only when it is https on the instance host and port.
   See "Review fixes — request host pin".
 - Describe results are cached for the run. HTTP 400/403/404 and `NOT_FOUND` /
@@ -375,6 +376,17 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   `security-events: write` because the upload action requires it.
 - `scan` against a live org is not part of this phase. The wheel smoke uses
   the insecure snapshot fixture.
+
+## Review fixes — one SOAP operation
+
+- `soap_operation` returns a name only when the envelope has exactly one
+  `Body` and that Body has exactly one element child. Zero children, several
+  children, several Body elements, and XML that does not parse all return
+  None. `_enforce` raises `ReadOnlyViolation` before the request is sent.
+  A Body that starts with `readMetadata` and also contains `create` is
+  refused. The first child is not treated as the operation.
+- ElementTree comments are not children. Text inside Body is not a child.
+  The operation name is the local name, so a namespace prefix does not matter.
 
 ## Review fixes — request host pin
 
