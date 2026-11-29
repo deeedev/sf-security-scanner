@@ -14,9 +14,11 @@ from sfsec.engine.context import RuleContext
 from sfsec.engine.models import (
     SEVERITY_SORT,
     Finding,
+    ModuleScore,
     Report,
     ReportMeta,
     RuleResult,
+    Score,
     Severity,
     Status,
     severity_at_least,
@@ -57,8 +59,13 @@ def analyze(
     debug: bool = False,
     dataset_permissions: dict[str, str] | None = None,
     baseline: Report | None = None,
+    modules: Sequence[str] | None = None,
 ) -> Report:
-    """Pure analysis. The default clock is the snapshot's collected_at."""
+    """Pure analysis. The default clock is the snapshot's collected_at.
+
+    Top-level score and summary are the security module. ``report.modules``
+    holds that score again plus the Platform Health score.
+    """
     from sfsec.rules import load_rules
 
     load_rules()
@@ -66,6 +73,9 @@ def analyze(
     clock = now or parse_datetime(snapshot.meta.collected_at) or datetime.now(timezone.utc)
     stamped = generated_at or datetime.now(timezone.utc)
     selected = select_rules(list(rules) if rules is not None else list(all_rules()), only, skip)
+    if modules is not None:
+        allowed = {item.strip().lower() for item in modules}
+        selected = [rule for rule in selected if rule.module in allowed]
     context = RuleContext(snapshot, active_config, clock)
     disabled = set(active_config.rules.disable)
     permissions = dataset_permissions or {}
@@ -92,25 +102,39 @@ def analyze(
         )
     findings = [finding for result in results for finding in result.findings]
     warnings.extend(apply_suppressions(findings, active_config.suppressions, clock))
-    weights = {rule.id: _rule_weight(rule, active_config.rules.severity_overrides) for rule in selected}
-    categories = {rule.id: rule.category for rule in selected}
-    score = score_report(results, weights, categories)
-    disabled_in_run = {rule.id for rule in selected if rule.id in disabled}
-    score.coverage = round(coverage_ratio(results, disabled_ids=disabled_in_run), 4)
-    if score.coverage < 0.70:
+    grouped = _by_module(results, selected)
+    present = {rule.module for rule in selected}
+    score, security_summary = _module_score(grouped.get("security", []), selected, active_config, disabled)
+    practices_score, practices_summary = _module_score(grouped.get("practices", []), selected, active_config, disabled)
+    if "security" in present and score.coverage < 0.70:
         warnings.append(f"coverage {score.coverage:.0%} is below 70%; some rules were not evaluated")
+    if "practices" in present and practices_score.coverage < 0.70:
+        warnings.append(
+            f"platform health coverage {practices_score.coverage:.0%} is below 70%; "
+            "some practices rules were not evaluated"
+        )
     known_ids = {rule.id for rule in (rules if rules is not None else all_rules())}
     for suppression in active_config.suppressions:
         if suppression.rule not in known_ids:
             warnings.append(f"suppression for unknown rule {suppression.rule} was ignored")
     if baseline is not None:
         warnings.extend(_baseline_warnings(snapshot, baseline))
+    module_scores: dict[str, ModuleScore] = {}
+    if "security" in present:
+        module_scores["security"] = ModuleScore(label="Security", score=score, summary=security_summary)
+    if "practices" in present:
+        module_scores["practices"] = ModuleScore(
+            label="Platform Health",
+            score=practices_score,
+            summary=practices_summary,
+        )
     report = Report(
         meta=_meta(snapshot, stamped),
         score=score,
-        summary=_summary(results),
+        summary=security_summary,
         results=_sort_results(results),
         warnings=warnings,
+        modules=module_scores,
     )
     if baseline is not None:
         report.diff = diff_reports(report, baseline)
@@ -134,6 +158,7 @@ def exit_code_for(
     *,
     fail_on: Severity | None,
     fail_on_new: bool,
+    fail_on_practices: Severity | None = None,
 ) -> int:
     """1 when an unsuppressed finding at or above fail_on should fail CI.
 
@@ -145,12 +170,16 @@ def exit_code_for(
         if report.diff is None:
             raise ValueError("--fail-on-new requires a baseline")
         new_ids = {item.fingerprint for item in report.diff.new}
-    if fail_on is None:
-        return 0
     findings = _unsuppressed(report)
     if new_ids is not None:
         findings = [finding for finding in findings if finding.fingerprint in new_ids]
-    if any(severity_at_least(finding.severity, fail_on) for finding in findings):
+    security = [finding for finding in findings if finding.module != "practices"]
+    practices = [finding for finding in findings if finding.module == "practices"]
+    if fail_on is not None and any(severity_at_least(finding.severity, fail_on) for finding in security):
+        return 1
+    if fail_on_practices is not None and any(
+        severity_at_least(finding.severity, fail_on_practices) for finding in practices
+    ):
         return 1
     return 0
 
@@ -322,6 +351,29 @@ def _sort_results(results: list[RuleResult]) -> list[RuleResult]:
             key=lambda finding: (SEVERITY_SORT.get(finding.severity.value, 9), finding.fingerprint),
         )
     return ordered
+
+
+def _by_module(results: list[RuleResult], selected: Sequence[Rule]) -> dict[str, list[RuleResult]]:
+    modules = {rule.id: rule.module for rule in selected}
+    grouped: dict[str, list[RuleResult]] = {"security": [], "practices": []}
+    for result in results:
+        grouped.setdefault(modules.get(result.rule_id, "security"), []).append(result)
+    return grouped
+
+
+def _module_score(
+    results: list[RuleResult],
+    selected: Sequence[Rule],
+    config: Config,
+    disabled: set[str],
+) -> tuple[Score, dict[str, object]]:
+    """Score one module. An empty result list is 100 with full coverage."""
+    weights = {rule.id: _rule_weight(rule, config.rules.severity_overrides) for rule in selected}
+    categories = {rule.id: rule.category for rule in selected}
+    score = score_report(results, weights, categories)
+    disabled_in_run = {rule.id for rule in selected if rule.id in disabled}
+    score.coverage = round(coverage_ratio(results, disabled_ids=disabled_in_run), 4)
+    return score, _summary(results)
 
 
 def _summary(results: list[RuleResult]) -> dict[str, object]:

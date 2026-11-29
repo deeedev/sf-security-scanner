@@ -201,13 +201,13 @@ def test_unknown_suppression_and_foreign_baseline_warn_without_stopping() -> Non
     report = analyze(snapshot, config, now=WHEN, generated_at=WHEN)
     assert any("unknown rule NO-SUCH" in warning for warning in report.warnings)
     previous = report.model_copy(deep=True)
-    previous.meta.org_id = "00DOTHERORG0001"
+    previous.meta.org_id = "00DOTHERORG001"
     previous.meta.tool_version = "1.2.3"
     compared = analyze(snapshot, baseline=previous, now=WHEN, generated_at=WHEN)
     assert compared.diff is not None
     assert any("different org" in warning for warning in compared.warnings)
     assert any("1.x" in warning and "0.x" in warning for warning in compared.warnings)
-    assert "00DOTHERORG0001" not in " ".join(compared.warnings)
+    assert "00DOTHERORG001" not in " ".join(compared.warnings)
     assert snapshot.meta.org.id not in " ".join(compared.warnings)
 
 

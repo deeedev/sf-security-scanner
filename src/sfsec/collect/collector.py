@@ -57,6 +57,7 @@ class CollectContext:
     user_id: str | None
     username: str | None
     concurrency: int = 4
+    deep: bool = False
     org_namespace: str | None = None
     org_id: str | None = None
     limit_exhausted: Event = field(default_factory=Event)
@@ -73,6 +74,7 @@ def collect_snapshot(
     concurrency: int = 4,
     force: bool = False,
     collected_at: datetime | None = None,
+    deep: bool = False,
 ) -> Snapshot:
     """Read the org and return a snapshot. Does not write the file."""
     load_datasets()
@@ -87,6 +89,7 @@ def collect_snapshot(
         user_id=credentials.user_id,
         username=credentials.username,
         concurrency=max(1, concurrency),
+        deep=deep,
     )
     datasets = all_datasets()
     by_name = {dataset.name: dataset for dataset in datasets}
@@ -208,7 +211,7 @@ def _meta(
         org=_org_info(datasets.get("organization")),
         scanning_user=_scanning_user(datasets.get("scanning_user")),
         api_calls=client.api_calls,
-        options=SnapshotOptions(include_source=ctx.include_source, redact_pii=ctx.redact_pii),
+        options=SnapshotOptions(include_source=ctx.include_source, redact_pii=ctx.redact_pii, deep=ctx.deep),
     )
 
 

@@ -183,6 +183,8 @@ def _probe(
     metadata_names: set[str] | None,
     metadata_error: str | None,
 ) -> DatasetProbe:
+    if dataset.name == "org_limits":
+        return DatasetProbe(dataset.name, "available", None, dataset.requires_permission)
     if dataset.source == "metadata":
         if metadata_error:
             return _unavailable(dataset, metadata_error)

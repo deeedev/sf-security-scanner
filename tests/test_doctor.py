@@ -96,6 +96,9 @@ def test_every_unavailable_dataset_names_a_fix() -> None:
             probe = _probe(client, dataset, set(), None)  # type: ignore[arg-type]
         else:
             probe = _probe(client, dataset, None, None)  # type: ignore[arg-type]
+        if dataset.name == "org_limits":
+            assert probe.status == "available"
+            continue
         assert probe.status == "unavailable"
         assert probe.detail is not None
         assert "SFSEC_Scanner" in probe.detail

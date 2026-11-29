@@ -33,6 +33,7 @@ class Rule:
     description: str
     risk: str
     remediation: str
+    module: str
     fn: RuleFn
 
 
@@ -66,6 +67,7 @@ def rule(
     references: tuple[str, ...],
     tags: tuple[str, ...] = (),
     fallback_for: str | None = None,
+    module: str = "security",
 ) -> Callable[[RuleFn], RuleFn]:
     """Register a rule at import time. Duplicate ids raise."""
 
@@ -84,6 +86,7 @@ def rule(
                 description=description,
                 risk=risk,
                 remediation=remediation,
+                module=module,
                 fn=fn,
             )
         )
@@ -128,6 +131,7 @@ def build_finding(
         risk=risk or rule_def.risk,
         remediation=remediation or rule_def.remediation,
         references=list(rule_def.references),
+        module=rule_def.module,
         affected=shown,
         evidence=payload,
         fingerprint=finding_fingerprint(rule_def.id, [item.id for item in affected]),

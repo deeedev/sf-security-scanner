@@ -163,6 +163,9 @@ def _catalog() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     fields["TwoFactorMethodsInfo"].update(
         {"UserId", "HasTotp", "HasSecurityKey", "HasSalesforceAuthenticator", "HasU2F"}
     )
+    fields["ApexTestResult"].update(
+        {"Outcome", "MethodName", "Message", "ApexClassId", "ApexTestRunResultId", "AsyncApexJobId"}
+    )
     return fields, rels
 
 

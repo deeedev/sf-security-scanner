@@ -6,6 +6,8 @@
 | Edition | Developer Edition \(sandbox\) |
 | Score | 49 \(F\) |
 | Coverage | 50% |
+| Platform Health | 72 \(C\) |
+| Platform Health coverage | 80% |
 | Generated | 2026-11-28T12:00:00Z |
 | Collected | 2026-11-28T10:00:00Z |
 | API version | 62.0 |
@@ -30,6 +32,7 @@ Rules: FAIL 6, PASS 0, NOT_EVALUATED 1, ERROR 1. Suppressed findings: 1.
 ### PRIV-001 — Too many \| admins
 
 **Severity:** critical  
+**Module:** security  
 **Status:** FAIL  
 **Fingerprint:** `1111111111111111`
 
@@ -53,6 +56,7 @@ first line second line
 ### CODE-001 — Apex sharing keywords on entry points
 
 **Severity:** high  
+**Module:** security  
 **Status:** FAIL  
 **Fingerprint:** `2222222222222222`
 
@@ -75,6 +79,7 @@ Leak: without sharing class exposes an entry point
 ### NET-003 — Remote site allows cleartext
 
 **Severity:** medium  
+**Module:** security  
 **Status:** FAIL  
 **Fingerprint:** `3333333333333333`
 
@@ -94,6 +99,7 @@ Unsafe calls http://plain.example.test
 ### PWD-009 — Password hint is weak
 
 **Severity:** low  
+**Module:** security  
 **Status:** FAIL  
 **Fingerprint:** `4444444444444444`
 
@@ -104,6 +110,7 @@ The history length is short.
 ### ZZZ-001 — Inventory of connected apps
 
 **Severity:** info  
+**Module:** security  
 **Status:** FAIL  
 **Fingerprint:** `5555555555555555`
 

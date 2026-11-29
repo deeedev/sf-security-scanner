@@ -20,7 +20,8 @@ _SOQL_BRACKET = re.compile(r"\[\s*(?:select|find)\b", re.IGNORECASE)
 _DML_STMT = re.compile(r"\b(?:insert|update|delete|upsert|undelete)\s+[A-Za-z_]", re.IGNORECASE)
 _DML_CALL = re.compile(r"\bDatabase\.(?:insert|update|delete|upsert|undelete)\s*\(", re.IGNORECASE)
 _METHOD = re.compile(
-    r"(?:@\w+\b(?:\s*\([^)]*\))?\s*)*"
+    # The bound stops an unclosed annotation '(' from scanning the rest of the file.
+    r"(?:@\w+\b(?:\s*\([^)]{0,2000}\))?\s*)*"
     r"(?:(?:public|private|protected|global|webservice)\s+)+"
     r"(?:(?:static|override|virtual|abstract|testmethod)\s+)*"
     r"(?:[\w.<>,\[\]]+\s+)*"

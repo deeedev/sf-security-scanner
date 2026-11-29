@@ -41,6 +41,20 @@ class Thresholds(BaseModel):
     session_timeout_max_minutes: int = 120
     min_password_length: int = 12
     sensitive_objects: list[str] = Field(default_factory=lambda: list(DEFAULT_SENSITIVE_OBJECTS))
+    max_system_debug: int = 10
+    limits_warn_percent: int = 75
+    limits_high_percent: int = 90
+    apex_chars_warn_percent: int = 80
+    apex_chars_high_percent: int = 90
+    min_apex_coverage: int = 75
+    max_custom_profiles: int = 20
+    max_role_depth: int = 10
+    max_inactive_validation_rules: int = 10
+    many_custom_fields: int = 100
+    field_doc_min_fields: int = 10
+    obsolete_flow_versions: int = 10
+    async_failure_min_jobs: int = 5
+    old_api_version: float = 45.0
 
 
 class RuleSettings(BaseModel):
@@ -69,6 +83,8 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     fail_on: Severity | None = Severity.HIGH
+    fail_on_practices: Severity | None = None
+    modules: list[str] = Field(default_factory=lambda: ["security", "practices"])
     rules: RuleSettings = Field(default_factory=RuleSettings)
     thresholds: Thresholds = Field(default_factory=Thresholds)
     suppressions: list[Suppression] = Field(default_factory=list)
@@ -82,6 +98,31 @@ class Config(BaseModel):
         if value is None:
             raise ValueError("fail_on must be critical, high, medium, low, info, or none")
         return value
+
+    @field_validator("fail_on_practices", mode="before")
+    @classmethod
+    def _practices_fail_on(cls, value: object) -> object:
+        """Omitted, null, or `none` leaves the practices threshold off."""
+        if value is None:
+            return None
+        if isinstance(value, str) and value.strip().lower() == "none":
+            return None
+        return value
+
+    @field_validator("modules")
+    @classmethod
+    def _modules(cls, value: list[str]) -> list[str]:
+        allowed = {"security", "practices"}
+        chosen: list[str] = []
+        for item in value:
+            name = item.strip().lower()
+            if name not in allowed:
+                raise ValueError("modules must be security, practices, or both")
+            if name not in chosen:
+                chosen.append(name)
+        if not chosen:
+            raise ValueError("modules must include security, practices, or both")
+        return chosen
 
 
 def load_config(path: str | Path | None) -> Config:
@@ -114,7 +155,7 @@ def _format_validation(path: Path, exc: ValidationError) -> str:
         if error.get("type") == "extra_forbidden":
             lines.append(
                 f"  unknown key '{loc}'. "
-                "Expected keys: fail_on, rules, thresholds, suppressions "
+                "Expected keys: fail_on, fail_on_practices, modules, rules, thresholds, suppressions "
                 "(and the fields nested under those)."
             )
         else:

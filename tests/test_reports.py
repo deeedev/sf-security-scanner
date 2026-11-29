@@ -92,6 +92,7 @@ def test_csv_guards_formula_injection_and_blank_rows() -> None:
         "affected_name",
         "detail",
         "remediation",
+        "module",
     ]
     title, affected_id, affected_name, detail, remediation = rows[1][3], rows[1][6], rows[1][7], rows[1][8], rows[1][9]
     assert title.startswith("'=")
@@ -139,6 +140,7 @@ def test_html_is_offline_filterable_and_prints() -> None:
     assert "prefers-color-scheme: dark" in html
     assert "@media print" in html
     for element_id in (
+        "filter-module",
         "filter-severity",
         "filter-category",
         "filter-status",

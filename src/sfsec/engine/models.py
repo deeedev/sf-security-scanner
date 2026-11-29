@@ -84,6 +84,7 @@ class Finding(BaseModel):
     title: str
     severity: Severity
     category: str
+    module: str = "security"
     status: Status = Status.FAIL
     summary: str
     description: str
@@ -158,6 +159,16 @@ class ReportMeta(BaseModel):
     scanning_profile: str | None = None
 
 
+class ModuleScore(BaseModel):
+    """One module's score. Top-level Report.score stays the security score."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    score: Score
+    summary: dict[str, Any]
+
+
 class Report(BaseModel):
     """Canonical analysis result. Other reporters read this model."""
 
@@ -169,6 +180,7 @@ class Report(BaseModel):
     results: list[RuleResult]
     warnings: list[str] = Field(default_factory=list)
     diff: Diff | None = None
+    modules: dict[str, ModuleScore] = Field(default_factory=dict)
 
 
 def finding_fingerprint(rule_id: str, affected_ids: list[str]) -> str:

@@ -27,6 +27,15 @@ from sfsec.snapshot import (
     SnapshotOptions,
     snapshot_json,
 )
+from tests.practices_records import (
+    extra_classes,
+    extra_objects,
+    extra_page,
+    extra_profiles,
+    extra_triggers,
+    practice_datasets,
+    unused_permset,
+)
 
 ORG_ID = "00DFAKEORG001"
 USER_A = "005USER00000001"
@@ -39,6 +48,7 @@ USER_NEVER = "005USER00000007"
 USER_API = "005USER00000008"
 USER_CLONE = "005USER00000009"
 USER_SSO = "005USER00000010"
+USER_INACTIVE = "005USER00000011"
 GUEST_USER = "005GUEST0000001"
 PROFILE_ADMIN = "00eADMIN0000001"
 PROFILE_STD = "00eSTD000000001"
@@ -82,6 +92,22 @@ LOW_UNAVAILABLE = {
     "visualforce_components": "INSUFFICIENT_ACCESS: source is not visible",
     "aura_sources": "INSUFFICIENT_ACCESS: source is not visible",
     "lwc_sources": "INSUFFICIENT_ACCESS: source is not visible",
+    "org_limits": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "apex_org_wide_coverage": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "apex_code_coverage": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "apex_test_results": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "flows": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "flow_metadata": "INSUFFICIENT_ACCESS: metadata type is not visible",
+    "workflow_rules": "INSUFFICIENT_ACCESS: metadata type is not visible",
+    "validation_rules": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "duplicate_rules": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "field_definitions": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "user_roles": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "cron_triggers": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "async_apex_jobs": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "domains": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+    "data_skew": "INSUFFICIENT_ACCESS: View All Data is required",
+    "permission_set_group_components": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
 }
 
 _PERM_KEYS = (
@@ -139,7 +165,7 @@ def build_snapshot(kind: str) -> Snapshot:
             org=OrgInfo(
                 id=ORG_ID,
                 name="Example Org",
-                edition="Developer Edition",
+                edition="Enterprise Edition" if insecure else "Developer Edition",
                 is_sandbox=insecure,
                 instance="NA1",
                 namespace=None,
@@ -169,7 +195,7 @@ def write_fixtures(directory: Path) -> None:
 
 def _records(kind: str) -> dict[str, list[dict[str, Any]]]:
     insecure = kind == "insecure_org"
-    return {
+    rows = {
         "organization": [_organization(insecure)],
         "scanning_user": [_scanning_user()],
         "health_check": [_health_score(insecure)],
@@ -202,9 +228,9 @@ def _records(kind: str) -> dict[str, list[dict[str, Any]]]:
         "saml_sso": [_saml(insecure)],
         "auth_providers": [_auth_provider(insecure)],
         "installed_packages": _packages(insecure),
-        "apex_classes": [_apex(insecure)],
-        "apex_triggers": [_trigger()],
-        "visualforce_pages": [_page(insecure)],
+        "apex_classes": _apex(insecure),
+        "apex_triggers": _triggers(insecure),
+        "visualforce_pages": _pages(insecure),
         "visualforce_components": [_component()],
         "aura_sources": [_aura(insecure)],
         "lwc_sources": _lwc(insecure),
@@ -215,6 +241,8 @@ def _records(kind: str) -> dict[str, list[dict[str, Any]]]:
         "transaction_security_policies": [_transaction(insecure)],
         "encryption_secrets": [_secret(insecure)],
     }
+    rows.update(practice_datasets(insecure, USER_INACTIVE))
+    return rows
 
 
 def _src(name: str) -> str:
@@ -225,7 +253,7 @@ def _organization(insecure: bool) -> dict[str, Any]:
     return {
         "Id": ORG_ID,
         "Name": "Example Org",
-        "OrganizationType": "Developer Edition",
+        "OrganizationType": "Enterprise Edition" if insecure else "Developer Edition",
         "IsSandbox": insecure,
         "InstanceName": "NA1",
         "NamespacePrefix": None,
@@ -334,8 +362,19 @@ def _users(insecure: bool) -> list[dict[str, Any]]:
                     "Standard",
                     federation="idp-user-1",
                 ),
+                _user(
+                    USER_INACTIVE,
+                    "retired@example.test",
+                    PROFILE_STD,
+                    "Standard User",
+                    None,
+                    "Standard",
+                    active=False,
+                ),
             ]
         )
+    for row in rows:
+        row["UserPreferencesLightningExperiencePreferred"] = not (insecure and row["Id"] == USER_E)
     return rows
 
 
@@ -347,13 +386,14 @@ def _user(
     last_login: str | None,
     user_type: str,
     federation: str | None = None,
+    active: bool = True,
 ) -> dict[str, Any]:
     return {
         "Id": user_id,
         "Username": username,
         "Name": username.split("@", 1)[0],
         "Email": username,
-        "IsActive": True,
+        "IsActive": active,
         "UserType": user_type,
         "ProfileId": profile_id,
         "Profile": {"Name": profile_name, "UserType": user_type},
@@ -423,6 +463,7 @@ def _permsets(insecure: bool) -> list[dict[str, Any]]:
                 PermissionsBypassMFAForUiLogins=True,
             )
         )
+        rows.append(unused_permset())
     return rows
 
 
@@ -752,6 +793,7 @@ def _profiles(insecure: bool) -> list[dict[str, Any]]:
         _profile("Cloned Admin", True, wide),
         _profile("Standard User", False, tight),
         _profile("Guest User", False, []),
+        *extra_profiles(),
     ]
 
 
@@ -776,6 +818,7 @@ def _sharing_models(insecure: bool) -> list[dict[str, Any]]:
         _model("Account", "ReadWrite", "Read"),
         _model("Contact", "Private", "Private"),
         _model("Secret__c", "Private", "Read"),
+        *extra_objects(),
     ]
 
 
@@ -1108,31 +1151,49 @@ def _packages(insecure: bool) -> list[dict[str, Any]]:
     ]
 
 
-def _apex(insecure: bool) -> dict[str, Any]:
+def _apex(insecure: bool) -> list[dict[str, Any]]:
     if insecure:
-        return {
-            "Id": APEX_LEAK,
-            "Name": "Leak",
-            "Body": _src("apex/leak.cls"),
-            "ApiVersion": "40.0",
+        return [
+            {
+                "Id": APEX_LEAK,
+                "Name": "Leak",
+                "Body": _src("apex/leak.cls"),
+                "ApiVersion": "40.0",
+                "Status": "Active",
+                "LengthWithoutComments": len(_src("apex/leak.cls")),
+            },
+            *extra_classes(True, _src),
+        ]
+    return [
+        {
+            "Id": APEX_SAFE,
+            "Name": "Safe",
+            "Body": _src("apex/safe.cls"),
+            "ApiVersion": "62.0",
             "Status": "Active",
+            "LengthWithoutComments": len(_src("apex/safe.cls")),
         }
-    return {"Id": APEX_SAFE, "Name": "Safe", "Body": _src("apex/safe.cls"), "ApiVersion": "62.0", "Status": "Active"}
+    ]
 
 
-def _trigger() -> dict[str, Any]:
-    return {
+def _triggers(insecure: bool) -> list[dict[str, Any]]:
+    empty = {
         "Id": "01q000000000001",
         "Name": "AccountTrigger",
         "Body": "trigger AccountTrigger on Account (before insert) { }",
         "TableEnumOrId": "Account",
         "ApiVersion": "62.0",
+        "Status": "Active",
     }
+    if not insecure:
+        return [empty]
+    return extra_triggers(True, _src)
 
 
-def _page(insecure: bool) -> dict[str, Any]:
+def _pages(insecure: bool) -> list[dict[str, Any]]:
     body = _src("visualforce/vulnerable.page") if insecure else _src("visualforce/safe.page")
-    return {"Id": "066000000000001", "Name": "Hello", "Markup": body, "ApiVersion": "62.0"}
+    pages = [{"Id": "066000000000001", "Name": "Hello", "Markup": body, "ApiVersion": "62.0"}]
+    return [*pages, *extra_page(insecure)]
 
 
 def _component() -> dict[str, Any]:

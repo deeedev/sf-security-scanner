@@ -9,8 +9,69 @@
           "ApiVersion": "62.0",
           "Body": "public with sharing class Safe {\n    public static String go(String name) {\n        // without sharing\n        /* Database.query(name + 'x'); */\n        String note = 'without sharing';\n        String q = 'SELECT Id FROM Account WHERE Name = \\'' + String.escapeSingleQuotes(name) + '\\'';\n        List<Account> rows = Database.query(q);\n        Account blank = [SELECT Id FROM Account WHERE Name = :name WITH USER_MODE];\n        if (Schema.sObjectType.Account.isCreateable()) {\n            insert as user blank;\n        }\n        System.debug('password');\n        Blob digest = Crypto.generateDigest('SHA256', Blob.valueOf('ok'));\n        HttpRequest req = new HttpRequest();\n        req.setEndpoint('https://billing.example.test/hook');\n        PageReference target = new PageReference('/home/page');\n        return note + rows.size() + digest + req + target;\n    }\n}\n",
           "Id": "01pSAFE00000001",
+          "LengthWithoutComments": 868,
           "Name": "Safe",
           "Status": "Active"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "apex_code_coverage": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexCodeCoverageAggregate",
+      "reason": null,
+      "records": [
+        {
+          "ApexClassOrTriggerId": "01pSAFE00000001",
+          "NumLinesCovered": 80,
+          "NumLinesUncovered": 20
+        },
+        {
+          "ApexClassOrTriggerId": "01q000000000001",
+          "NumLinesCovered": 4,
+          "NumLinesUncovered": 1
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "apex_org_wide_coverage": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexOrgWideCoverage",
+      "reason": null,
+      "records": [
+        {
+          "Id": "000COV000000001",
+          "PercentCovered": 90
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "apex_test_results": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexTestRunResult",
+      "reason": null,
+      "records": [
+        {
+          "Id": "07M000000000001",
+          "MethodsCompleted": 4,
+          "MethodsFailed": 0,
+          "StartTime": "2026-11-28T09:00:00Z",
+          "Status": "Completed",
+          "kind": "run"
+        },
+        {
+          "ApexClassId": "01pSAFE00000001",
+          "ApexTestRunResultId": "07M000000000001",
+          "Id": "07M000000000002",
+          "MethodName": "checks",
+          "Outcome": "Pass",
+          "kind": "result"
         }
       ],
       "source": "tooling",
@@ -27,10 +88,63 @@
           "Body": "trigger AccountTrigger on Account (before insert) { }",
           "Id": "01q000000000001",
           "Name": "AccountTrigger",
+          "Status": "Active",
           "TableEnumOrId": "Account"
         }
       ],
       "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "async_apex_jobs": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM AsyncApexJob",
+      "reason": null,
+      "records": [
+        {
+          "CreatedDate": "2026-11-27T00:00:00Z",
+          "Id": "707000000000000",
+          "JobType": "Queueable",
+          "NumberOfErrors": 0,
+          "Status": "Completed"
+        },
+        {
+          "CreatedDate": "2026-11-27T00:00:00Z",
+          "Id": "707000000000001",
+          "JobType": "Queueable",
+          "NumberOfErrors": 0,
+          "Status": "Completed"
+        },
+        {
+          "CreatedDate": "2026-11-27T00:00:00Z",
+          "Id": "707000000000002",
+          "JobType": "Queueable",
+          "NumberOfErrors": 0,
+          "Status": "Completed"
+        },
+        {
+          "CreatedDate": "2026-11-27T00:00:00Z",
+          "Id": "707000000000003",
+          "JobType": "Queueable",
+          "NumberOfErrors": 0,
+          "Status": "Completed"
+        },
+        {
+          "CreatedDate": "2026-11-27T00:00:00Z",
+          "Id": "707000000000004",
+          "JobType": "Queueable",
+          "NumberOfErrors": 0,
+          "Status": "Completed"
+        },
+        {
+          "CreatedDate": "2026-11-27T00:00:00Z",
+          "Id": "707000000000005",
+          "JobType": "Queueable",
+          "NumberOfErrors": 0,
+          "Status": "Completed"
+        }
+      ],
+      "source": "rest",
       "status": "ok",
       "truncated": false
     },
@@ -163,6 +277,15 @@
       "status": "ok",
       "truncated": false
     },
+    "cron_triggers": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM CronTrigger",
+      "reason": null,
+      "records": [],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
     "csp_trusted_sites": {
       "missing_fields": [],
       "query": "SELECT Id FROM CspTrustedSite",
@@ -179,6 +302,66 @@
         }
       ],
       "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    },
+    "data_skew": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Account",
+      "reason": null,
+      "records": [
+        {
+          "cap": 20,
+          "errors": [],
+          "kind": "cost",
+          "queries": 8,
+          "threshold": 10000
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "domains": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Domain",
+      "reason": null,
+      "records": [
+        {
+          "Domain": "example.my.site.com",
+          "DomainType": "DNS",
+          "Id": "0I4000000000001"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "duplicate_rules": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM DuplicateRule",
+      "reason": null,
+      "records": [
+        {
+          "DeveloperName": "Account_Dupe",
+          "Id": "0Bm000000000001",
+          "IsActive": true,
+          "SobjectType": "Account"
+        },
+        {
+          "DeveloperName": "Contact_Dupe",
+          "Id": "0Bm000000000002",
+          "IsActive": true,
+          "SobjectType": "Contact"
+        },
+        {
+          "DeveloperName": "Lead_Dupe",
+          "Id": "0Bm000000000003",
+          "IsActive": true,
+          "SobjectType": "Lead"
+        }
+      ],
+      "source": "rest",
       "status": "ok",
       "truncated": false
     },
@@ -236,6 +419,52 @@
       "status": "ok",
       "truncated": false
     },
+    "field_definitions": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM FieldDefinition",
+      "reason": null,
+      "records": [
+        {
+          "Description": "Kept",
+          "DurableId": "Account.Kept_0__c",
+          "EntityDefinition": {
+            "QualifiedApiName": "Account"
+          },
+          "InlineHelpText": "Kept",
+          "QualifiedApiName": "Kept_0__c"
+        },
+        {
+          "Description": "Kept",
+          "DurableId": "Account.Kept_1__c",
+          "EntityDefinition": {
+            "QualifiedApiName": "Account"
+          },
+          "InlineHelpText": "Kept",
+          "QualifiedApiName": "Kept_1__c"
+        },
+        {
+          "Description": "Kept",
+          "DurableId": "Account.Kept_2__c",
+          "EntityDefinition": {
+            "QualifiedApiName": "Account"
+          },
+          "InlineHelpText": "Kept",
+          "QualifiedApiName": "Kept_2__c"
+        },
+        {
+          "Description": "Kept",
+          "DurableId": "Account.Kept_3__c",
+          "EntityDefinition": {
+            "QualifiedApiName": "Account"
+          },
+          "InlineHelpText": "Kept",
+          "QualifiedApiName": "Kept_3__c"
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
     "field_permissions_guest": {
       "missing_fields": [],
       "query": "SELECT Id FROM FieldPermissions",
@@ -250,6 +479,31 @@
         }
       ],
       "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "flow_metadata": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "cap": 25,
+          "kind": "cost",
+          "listed": 0,
+          "read": 0
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
+    "flows": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM Flow",
+      "reason": null,
+      "records": [],
+      "source": "tooling",
       "status": "ok",
       "truncated": false
     },
@@ -442,6 +696,61 @@
       "status": "ok",
       "truncated": false
     },
+    "org_limits": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM org_limits",
+      "reason": null,
+      "records": [
+        {
+          "Max": 100,
+          "Name": "DataStorageMB",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "FileStorageMB",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "DailyApiRequests",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "DailyAsyncApexExecutions",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "DailyBulkApiBatches",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "SingleEmail",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "MassEmail",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "HourlyPublishedPlatformEvents",
+          "Remaining": 90
+        },
+        {
+          "Max": 100,
+          "Name": "DailyDeliveredPlatformEvents",
+          "Remaining": 90
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
     "organization": {
       "missing_fields": [],
       "query": "SELECT Id FROM Organization",
@@ -479,6 +788,15 @@
           "PermissionSetId": "0PSADMIN0000001"
         }
       ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "permission_set_group_components": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM PermissionSetGroupComponent",
+      "reason": null,
+      "records": [],
       "source": "rest",
       "status": "ok",
       "truncated": false
@@ -923,6 +1241,21 @@
       "status": "ok",
       "truncated": false
     },
+    "user_roles": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM UserRole",
+      "reason": null,
+      "records": [
+        {
+          "Id": "00E000000000000",
+          "Name": "Role 0",
+          "ParentRoleId": null
+        }
+      ],
+      "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
     "users": {
       "missing_fields": [],
       "query": "SELECT Id FROM User",
@@ -941,6 +1274,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "ada@example.test"
         },
@@ -957,6 +1291,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "bea@example.test"
         },
@@ -973,6 +1308,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "cy@example.test"
         },
@@ -989,6 +1325,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eSTD000000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "dee@example.test"
         },
@@ -1005,6 +1342,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eSTD000000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "eli@example.test"
         },
@@ -1021,11 +1359,30 @@
             "UserType": "Guest"
           },
           "ProfileId": "00eGUEST0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Guest",
           "Username": "guest@example.test"
         }
       ],
       "source": "rest",
+      "status": "ok",
+      "truncated": false
+    },
+    "validation_rules": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ValidationRule",
+      "reason": null,
+      "records": [
+        {
+          "Active": true,
+          "EntityDefinition": {
+            "QualifiedApiName": "Account"
+          },
+          "Id": "03d000000000001",
+          "ValidationName": "Account_Required"
+        }
+      ],
+      "source": "tooling",
       "status": "ok",
       "truncated": false
     },
@@ -1059,6 +1416,22 @@
       "source": "tooling",
       "status": "ok",
       "truncated": false
+    },
+    "workflow_rules": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "cap": 100,
+          "kind": "cost",
+          "listed": 0,
+          "read": 0
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
     }
   },
   "meta": {
@@ -1066,6 +1439,7 @@
     "api_version": "62.0",
     "collected_at": "2026-11-28T10:00:00Z",
     "options": {
+      "deep": false,
       "include_source": true,
       "redact_pii": false
     },

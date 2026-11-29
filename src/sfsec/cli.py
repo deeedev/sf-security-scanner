@@ -159,6 +159,17 @@ def version_command() -> None:
 @click.option("--format", "formats", default="console,json,html", show_default=True)
 @click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--fail-on", type=click.Choice(_FAIL_ON), help=_FAIL_ON_HELP)
+@click.option(
+    "--fail-on-practices",
+    type=click.Choice(_FAIL_ON),
+    help="Fail Platform Health findings at or above this severity. Default: none.",
+)
+@click.option(
+    "--modules",
+    default=None,
+    help="Comma-separated modules to run: security, practices, or both. Default: both.",
+)
+@click.option("--deep", is_flag=True, help="Run capped aggregate skew queries.")
 @click.option("--fail-on-new", is_flag=True, help="Fail only findings that are new versus --baseline.")
 @click.option("--baseline", type=click.Path(exists=True, dir_okay=False))
 @click.option("--save-snapshot/--no-save-snapshot", default=True, show_default=True)
@@ -188,6 +199,9 @@ def scan_command(
     formats: str,
     config_path: str | None,
     fail_on: str | None,
+    fail_on_practices: str | None,
+    modules: str | None,
+    deep: bool,
     fail_on_new: bool,
     baseline: str | None,
     save_snapshot: bool,
@@ -229,6 +243,7 @@ def scan_command(
             redact_pii=redact_pii,
             concurrency=concurrency,
             force=force,
+            deep=deep,
         )
     finally:
         client.close()
@@ -245,6 +260,7 @@ def scan_command(
         debug=bool(ctx.obj["debug"]),
         dataset_permissions=permission_map(),
         baseline=previous,
+        modules=_parse_modules(modules, config.modules),
     )
     _emit(
         ctx,
@@ -254,6 +270,7 @@ def scan_command(
         directory=destination,
         config=config,
         fail_on=fail_on,
+        fail_on_practices=fail_on_practices,
         fail_on_new=fail_on_new,
         strict=strict,
         snapshot=snapshot,
@@ -272,6 +289,7 @@ def scan_command(
 @click.option("--out", required=True, type=click.Path(dir_okay=False))
 @click.option("--no-source", is_flag=True, help="Skip Apex, Visualforce, Aura, and LWC bodies.")
 @click.option("--redact-pii", is_flag=True, help="Replace usernames, emails, names, and IP addresses.")
+@click.option("--deep", is_flag=True, help="Run capped aggregate skew queries.")
 @click.option("--strict", is_flag=True, help="Exit 3 when any dataset ends in error.")
 @click.option(
     "--allow-custom-host",
@@ -293,6 +311,7 @@ def collect_command(ctx: click.Context, /, **options: Any) -> None:
             redact_pii=options["redact_pii"],
             concurrency=options["concurrency"],
             force=options["force"],
+            deep=bool(options["deep"]),
         )
     finally:
         client.close()
@@ -315,6 +334,16 @@ def collect_command(ctx: click.Context, /, **options: Any) -> None:
 @click.option("--out", "out_path", type=click.Path(), default=None)
 @click.option("--baseline", type=click.Path(exists=True, dir_okay=False))
 @click.option("--fail-on", type=click.Choice(_FAIL_ON), help=_FAIL_ON_HELP)
+@click.option(
+    "--fail-on-practices",
+    type=click.Choice(_FAIL_ON),
+    help="Fail Platform Health findings at or above this severity. Default: none.",
+)
+@click.option(
+    "--modules",
+    default=None,
+    help="Comma-separated modules to run: security, practices, or both. Default: both.",
+)
 @click.option("--fail-on-new", is_flag=True, help="Fail only findings that are new versus --baseline.")
 @click.option("--only", multiple=True, help="Rule id or category to run. Repeatable.")
 @click.option("--skip", multiple=True, help="Rule id or category to skip. Repeatable.")
@@ -344,6 +373,7 @@ def analyze_command(ctx: click.Context, /, **options: Any) -> None:
         debug=bool(ctx.obj["debug"]),
         dataset_permissions=permission_map(),
         baseline=baseline,
+        modules=_parse_modules(options["modules"], config.modules),
     )
     _emit(
         ctx,
@@ -353,6 +383,7 @@ def analyze_command(ctx: click.Context, /, **options: Any) -> None:
         directory=None,
         config=config,
         fail_on=options["fail_on"],
+        fail_on_practices=options["fail_on_practices"],
         fail_on_new=bool(options["fail_on_new"]),
         strict=False,
         snapshot=None,
@@ -392,10 +423,13 @@ def rules_group() -> None:
 @rules_group.command("list")
 @click.option("--format", "fmt", type=click.Choice(["table", "json", "md"]), default="table")
 @click.option("--category", default=None)
-def rules_list(fmt: str, category: str | None) -> None:
+@click.option("--module", "module_name", default=None, help="security or practices.")
+def rules_list(fmt: str, category: str | None, module_name: str | None) -> None:
     """List rules. md is the catalogue committed as docs/RULES.md."""
     load_rules()
     rules = all_rules()
+    if module_name:
+        rules = [rule for rule in rules if rule.module == module_name.strip().lower()]
     if category:
         rules = [rule for rule in rules if rule.category.lower() == category.lower()]
     if fmt == "json":
@@ -408,7 +442,7 @@ def rules_list(fmt: str, category: str | None) -> None:
         click.echo(render_rules_markdown(rules), nl=False)
         return
     for rule in rules:
-        click.echo(f"{rule.id:10} {rule.severity.value:10} {rule.category:20} {rule.title}")
+        click.echo(f"{rule.id:10} {rule.module:10} {rule.severity.value:10} {rule.category:22} {rule.title}")
 
 
 @rules_group.command("show")
@@ -421,6 +455,7 @@ def rules_show(rule_id: str) -> None:
     if rule is None:
         raise ConfigError(f"unknown rule {rule_id}")
     click.echo(f"{rule.id}  {rule.title}")
+    click.echo(f"module: {rule.module}")
     click.echo(f"category: {rule.category}")
     click.echo(f"severity: {rule.severity.value}")
     click.echo(f"requires: {', '.join(rule.requires) or '-'}")
@@ -491,6 +526,24 @@ def resolve_fail_on(flag: str | None, configured: Severity | None) -> Severity |
     return Severity(flag)
 
 
+def _parse_modules(value: str | None, configured: list[str]) -> list[str]:
+    """Comma-separated module names. An omitted flag uses the config, which defaults to both."""
+    if value is None:
+        return list(configured)
+    chosen: list[str] = []
+    for part in value.split(","):
+        name = part.strip().lower()
+        if not name:
+            continue
+        if name not in {"security", "practices"}:
+            raise ConfigError(f"unknown module {name}. Expected security, practices, or both.")
+        if name not in chosen:
+            chosen.append(name)
+    if not chosen:
+        raise ConfigError("pass at least one module: security, practices, or both")
+    return chosen
+
+
 def _parse_formats(value: str) -> list[str]:
     parts = [part.strip().lower() for part in value.split(",") if part.strip()]
     if not parts:
@@ -536,6 +589,7 @@ def _emit(
     config: Config,
     fail_on: str | None,
     fail_on_new: bool,
+    fail_on_practices: str | None = None,
     strict: bool = False,
     snapshot: Snapshot | None = None,
     overwrite: bool = False,
@@ -547,7 +601,8 @@ def _emit(
         for path in written:
             click.echo(f"wrote {path}")
     threshold = resolve_fail_on(fail_on, config.fail_on)
-    code = exit_code_for(report, fail_on=threshold, fail_on_new=fail_on_new)
+    practices = resolve_fail_on(fail_on_practices, config.fail_on_practices)
+    code = exit_code_for(report, fail_on=threshold, fail_on_new=fail_on_new, fail_on_practices=practices)
     if strict and snapshot is not None and any(dataset.status == "error" for dataset in snapshot.datasets.values()):
         code = 3
     raise SystemExit(code)
@@ -608,6 +663,7 @@ def _status_counts(datasets: Mapping[str, Any]) -> dict[str, int]:
 def _rule_dict(rule: Any) -> dict[str, Any]:
     return {
         "id": rule.id,
+        "module": rule.module,
         "title": rule.title,
         "category": rule.category,
         "severity": rule.severity.value,

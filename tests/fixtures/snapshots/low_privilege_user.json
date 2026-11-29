@@ -9,12 +9,48 @@
       "status": "unavailable",
       "truncated": false
     },
+    "apex_code_coverage": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "tooling",
+      "status": "unavailable",
+      "truncated": false
+    },
+    "apex_org_wide_coverage": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "tooling",
+      "status": "unavailable",
+      "truncated": false
+    },
+    "apex_test_results": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "tooling",
+      "status": "unavailable",
+      "truncated": false
+    },
     "apex_triggers": {
       "missing_fields": [],
       "query": null,
       "reason": "INSUFFICIENT_ACCESS: source is not visible",
       "records": [],
       "source": "tooling",
+      "status": "unavailable",
+      "truncated": false
+    },
+    "async_apex_jobs": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
       "status": "unavailable",
       "truncated": false
     },
@@ -116,6 +152,15 @@
       "status": "unavailable",
       "truncated": false
     },
+    "cron_triggers": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
+      "truncated": false
+    },
     "csp_trusted_sites": {
       "missing_fields": [],
       "query": "SELECT Id FROM CspTrustedSite",
@@ -133,6 +178,33 @@
       ],
       "source": "tooling",
       "status": "ok",
+      "truncated": false
+    },
+    "data_skew": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View All Data is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
+      "truncated": false
+    },
+    "domains": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
+      "truncated": false
+    },
+    "duplicate_rules": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
       "truncated": false
     },
     "encryption_secrets": {
@@ -172,6 +244,15 @@
       "status": "unavailable",
       "truncated": false
     },
+    "field_definitions": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
+      "truncated": false
+    },
     "field_permissions_guest": {
       "missing_fields": [],
       "query": "SELECT Id FROM FieldPermissions",
@@ -187,6 +268,24 @@
       ],
       "source": "rest",
       "status": "ok",
+      "truncated": false
+    },
+    "flow_metadata": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: metadata type is not visible",
+      "records": [],
+      "source": "metadata",
+      "status": "unavailable",
+      "truncated": false
+    },
+    "flows": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "tooling",
+      "status": "unavailable",
       "truncated": false
     },
     "health_check": {
@@ -319,6 +418,15 @@
       "status": "ok",
       "truncated": false
     },
+    "org_limits": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
+      "truncated": false
+    },
     "organization": {
       "missing_fields": [],
       "query": "SELECT Id FROM Organization",
@@ -358,6 +466,15 @@
       ],
       "source": "rest",
       "status": "ok",
+      "truncated": false
+    },
+    "permission_set_group_components": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
       "truncated": false
     },
     "permission_sets": {
@@ -727,6 +844,15 @@
       "status": "ok",
       "truncated": false
     },
+    "user_roles": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "rest",
+      "status": "unavailable",
+      "truncated": false
+    },
     "users": {
       "missing_fields": [],
       "query": "SELECT Id FROM User",
@@ -745,6 +871,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "ada@example.test"
         },
@@ -761,6 +888,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "bea@example.test"
         },
@@ -777,6 +905,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eADMIN0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "cy@example.test"
         },
@@ -793,6 +922,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eSTD000000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "dee@example.test"
         },
@@ -809,6 +939,7 @@
             "UserType": "Standard"
           },
           "ProfileId": "00eSTD000000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Standard",
           "Username": "eli@example.test"
         },
@@ -825,12 +956,22 @@
             "UserType": "Guest"
           },
           "ProfileId": "00eGUEST0000001",
+          "UserPreferencesLightningExperiencePreferred": true,
           "UserType": "Guest",
           "Username": "guest@example.test"
         }
       ],
       "source": "rest",
       "status": "ok",
+      "truncated": false
+    },
+    "validation_rules": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: View Setup and Configuration is required",
+      "records": [],
+      "source": "tooling",
+      "status": "unavailable",
       "truncated": false
     },
     "visualforce_components": {
@@ -850,6 +991,15 @@
       "source": "tooling",
       "status": "unavailable",
       "truncated": false
+    },
+    "workflow_rules": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "INSUFFICIENT_ACCESS: metadata type is not visible",
+      "records": [],
+      "source": "metadata",
+      "status": "unavailable",
+      "truncated": false
     }
   },
   "meta": {
@@ -857,6 +1007,7 @@
     "api_version": "62.0",
     "collected_at": "2026-11-28T10:00:00Z",
     "options": {
+      "deep": false,
       "include_source": false,
       "redact_pii": false
     },

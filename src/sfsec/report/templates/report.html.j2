@@ -148,7 +148,10 @@ a { color: var(--accent); }
     </svg>
     <div>
       <div class="stats">
-        <div class="stat"><strong>{{ grade }}</strong><span class="muted">Grade</span></div>
+        <div class="stat"><strong>{{ grade }}</strong><span class="muted">Security</span></div>
+        {% if health_score is not none %}
+        <div class="stat"><strong>{{ health_score }}</strong><span class="muted">Platform Health {{ health_grade }}</span></div>
+        {% endif %}
         <div class="stat"><strong>{{ coverage_label }}</strong><span class="muted">Coverage</span></div>
         <div class="stat"><strong>{{ severity_total }}</strong><span class="muted">Findings</span></div>
       </div>
@@ -169,7 +172,7 @@ a { color: var(--accent); }
   </section>
 
   <section id="categories">
-    <h2>Category scores</h2>
+    <h2>Security category scores</h2>
     {% if categories %}
     <ul class="cards">
       {% for card in categories %}
@@ -184,6 +187,21 @@ a { color: var(--accent); }
     <p class="muted">No category scores.</p>
     {% endif %}
   </section>
+
+  {% if health_categories %}
+  <section id="platform-health">
+    <h2>Platform Health</h2>
+    <ul class="cards">
+      {% for card in health_categories %}
+      <li>
+        <span class="card-grade">{{ card.grade }}</span>
+        <strong>{{ card.score }}</strong>
+        <span>{{ card.name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
   <section id="findings">
     <h2>Findings</h2>
@@ -206,6 +224,14 @@ a { color: var(--accent); }
           {% for name in category_options %}
           <option value="{{ name }}">{{ name }}</option>
           {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="filter-module">Module</label>
+        <select id="filter-module">
+          <option value="all">All modules</option>
+          <option value="security">Security</option>
+          <option value="practices">Platform Health</option>
         </select>
       </div>
       <div>
@@ -235,7 +261,7 @@ a { color: var(--accent); }
       </thead>
       <tbody>
         {% for finding in findings %}
-        <tr data-finding data-severity="{{ finding.severity }}" data-category="{{ finding.category }}" data-status="{{ finding.status }}" data-text="{{ finding.search }}">
+        <tr data-finding data-module="{{ finding.module }}" data-severity="{{ finding.severity }}" data-category="{{ finding.category }}" data-status="{{ finding.status }}" data-text="{{ finding.search }}">
           <td><span class="pill {{ finding.severity }}">{{ finding.severity }}</span></td>
           <td><code>{{ finding.rule_id }}</code></td>
           <td>

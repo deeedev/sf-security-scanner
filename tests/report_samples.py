@@ -7,6 +7,7 @@ from sfsec.engine.models import (
     Diff,
     DiffItem,
     Finding,
+    ModuleScore,
     Report,
     ReportMeta,
     RuleResult,
@@ -129,6 +130,18 @@ def sample_report() -> Report:
         suppressed=True,
         suppression_reason="break-glass admin, reviewed quarterly",
     )
+    security = Score(
+        overall=49,
+        grade="F",
+        by_category={"Custom Code": 80, "Privileged Access": 40},
+        coverage=0.5,
+    )
+    health = Score(overall=72, grade="C", by_category={"Apex Quality": 70}, coverage=0.8)
+    counts = {
+        "findings": {"critical": 1, "high": 1, "medium": 1, "low": 1, "info": 1},
+        "rules": {"FAIL": 6, "PASS": 0, "NOT_EVALUATED": 1, "ERROR": 1},
+        "suppressed": 1,
+    }
     return Report(
         meta=ReportMeta(
             tool_version="0.1.0",
@@ -142,16 +155,15 @@ def sample_report() -> Report:
             scanning_user="ada@example.test",
             scanning_profile="System | Administrator",
         ),
-        score=Score(
-            overall=49,
-            grade="F",
-            by_category={"Custom Code": 80, "Privileged Access": 40},
-            coverage=0.5,
-        ),
-        summary={
-            "findings": {"critical": 1, "high": 1, "medium": 1, "low": 1, "info": 1},
-            "rules": {"FAIL": 6, "PASS": 0, "NOT_EVALUATED": 1, "ERROR": 1},
-            "suppressed": 1,
+        score=security,
+        summary=counts,
+        modules={
+            "security": ModuleScore(label="Security", score=security, summary=counts),
+            "practices": ModuleScore(
+                label="Platform Health",
+                score=health,
+                summary={"findings": {"high": 1}, "rules": {"FAIL": 1, "PASS": 4}, "suppressed": 0},
+            ),
         },
         results=[
             RuleResult(rule_id="PRIV-001", status=Status.FAIL, findings=[critical]),

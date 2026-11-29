@@ -19,6 +19,7 @@ COLUMNS = (
     "affected_name",
     "detail",
     "remediation",
+    "module",
 )
 
 
@@ -42,6 +43,7 @@ def report_to_csv(report: Report) -> str:
                     guard_cell(None if item is None else item.name),
                     guard_cell(None if item is None else item.detail),
                     guard_cell(finding.remediation),
+                    guard_cell(finding.module),
                 ]
             )
     return buffer.getvalue()

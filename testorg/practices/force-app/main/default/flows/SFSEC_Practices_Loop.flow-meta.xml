@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <interviewLabel>SFSEC Practices Loop {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>SFSEC Practices Loop</label>
+    <loops>
+        <name>Each</name>
+        <label>Each</label>
+        <locationX>176</locationX>
+        <locationY>242</locationY>
+        <collectionReference>Get_Rows</collectionReference>
+        <iterationOrder>Asc</iterationOrder>
+        <nextValueConnector>
+            <targetReference>Create_Child</targetReference>
+        </nextValueConnector>
+    </loops>
+    <processType>AutoLaunchedFlow</processType>
+    <recordCreates>
+        <name>Create_Child</name>
+        <label>Create Child</label>
+        <locationX>264</locationX>
+        <locationY>350</locationY>
+        <connector>
+            <targetReference>Each</targetReference>
+        </connector>
+        <inputAssignments>
+            <field>Name</field>
+            <value>
+                <stringValue>child</stringValue>
+            </value>
+        </inputAssignments>
+        <object>SFSEC_Practices__c</object>
+    </recordCreates>
+    <recordLookups>
+        <name>Get_Rows</name>
+        <label>Get Rows</label>
+        <locationX>176</locationX>
+        <locationY>134</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector>
+            <targetReference>Each</targetReference>
+        </connector>
+        <getFirstRecordOnly>false</getFirstRecordOnly>
+        <object>SFSEC_Practices__c</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Get_Rows</targetReference>
+        </connector>
+        <object>SFSEC_Practices__c</object>
+        <recordTriggerType>Create</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

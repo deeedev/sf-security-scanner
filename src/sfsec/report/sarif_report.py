@@ -116,6 +116,7 @@ def _from_rule(rule: Rule) -> dict[str, Any]:
             "security-severity": SECURITY_SEVERITY[severity],
             "tags": _tags(rule.tags),
             "category": rule.category,
+            "module": rule.module,
         },
     }
     link = next((reference for reference in rule.references if reference.startswith("https://")), None)
@@ -162,7 +163,7 @@ def _result(finding: Finding, index: dict[str, int], report: Report) -> dict[str
         "message": {"text": summary, "markdown": body},
         "fingerprints": {"sfsecFingerprint": finding.fingerprint},
         "partialFingerprints": {"sfsecFingerprint": finding.fingerprint},
-        "properties": {"security-severity": SECURITY_SEVERITY[severity]},
+        "properties": {"security-severity": SECURITY_SEVERITY[severity], "module": finding.module},
     }
     if finding.rule_id not in index:
         result.pop("ruleIndex")
@@ -184,7 +185,7 @@ def _result(finding: Finding, index: dict[str, int], report: Report) -> dict[str
 
 def _locations(finding: Finding) -> list[dict[str, Any]]:
     locations: list[dict[str, Any]] = []
-    code = finding.rule_id.startswith("CODE-")
+    code = finding.rule_id.startswith(("CODE-", "BPA-", "BPX-"))
     line = _line_number(finding)
     snippet = finding.evidence.get("snippet")
     snippet_text = snippet.replace("\x00", "") if isinstance(snippet, str) else ""

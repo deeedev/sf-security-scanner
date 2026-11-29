@@ -26,6 +26,7 @@ FILTER_SCRIPT = """\
   var category = document.getElementById("filter-category");
   var status = document.getElementById("filter-status");
   var query = document.getElementById("filter-search");
+  var moduleFilter = document.getElementById("filter-module");
   var empty = document.getElementById("filter-empty");
   if (!severity || !category || !status || !query) {
     return;
@@ -35,6 +36,7 @@ FILTER_SCRIPT = """\
     var sev = severity.value;
     var cat = category.value;
     var st = status.value;
+    var mod = moduleFilter ? moduleFilter.value : "all";
     var needle = query.value.trim().toLowerCase();
     var shown = 0;
     for (var i = 0; i < rows.length; i++) {
@@ -43,6 +45,7 @@ FILTER_SCRIPT = """\
       var visible = (sev === "all" || row.getAttribute("data-severity") === sev)
         && (cat === "all" || row.getAttribute("data-category") === cat)
         && (st === "all" || row.getAttribute("data-status") === st)
+        && (mod === "all" || row.getAttribute("data-module") === mod)
         && (needle === "" || text.indexOf(needle) !== -1);
       row.hidden = !visible;
       if (visible) {
@@ -57,6 +60,9 @@ FILTER_SCRIPT = """\
   category.addEventListener("change", apply);
   status.addEventListener("change", apply);
   query.addEventListener("input", apply);
+  if (moduleFilter) {
+    moduleFilter.addEventListener("change", apply);
+  }
 })();
 """
 
@@ -98,6 +104,14 @@ def _context(report: Report) -> dict[str, Any]:
         "tool_version": meta.tool_version,
         "score": report.score.overall,
         "grade": report.score.grade,
+        "health_score": report.modules["practices"].score.overall if "practices" in report.modules else None,
+        "health_grade": report.modules["practices"].score.grade if "practices" in report.modules else None,
+        "health_categories": [
+            {"name": name, "score": score, "grade": grade_for(score)}
+            for name, score in sorted(
+                report.modules["practices"].score.by_category.items() if "practices" in report.modules else []
+            )
+        ],
         "dial_filled": f"{_DIAL_CIRCUMFERENCE * (min(100, max(0, report.score.overall)) / 100):.2f}",
         "dial_gap": f"{_DIAL_CIRCUMFERENCE * (1 - min(100, max(0, report.score.overall)) / 100):.2f}",
         "coverage_label": f"{report.score.coverage:.0%}",
@@ -147,6 +161,7 @@ def _finding(finding: Finding) -> dict[str, Any]:
         "title": finding.title,
         "severity": finding.severity.value,
         "category": finding.category,
+        "module": finding.module,
         "status": status,
         "summary": finding.summary,
         "description": finding.description,

@@ -71,17 +71,25 @@ def _meta_table(report: Report) -> list[str]:
         edition = f"{meta.org_edition or 'unknown edition'} (production)"
     else:
         edition = meta.org_edition or "unknown edition"
-    rows = (
+    rows = [
         ("Org", meta.org_name or "unknown"),
         ("Edition", edition),
         ("Score", f"{report.score.overall} ({report.score.grade})"),
         ("Coverage", f"{report.score.coverage:.0%}"),
-        ("Generated", meta.generated_at),
-        ("Collected", meta.collected_at or "-"),
-        ("API version", meta.api_version or "-"),
-        ("Scanning user", meta.scanning_user or "-"),
-        ("Profile", meta.scanning_profile or "-"),
-        ("Tool", f"sfsec {meta.tool_version}"),
+    ]
+    health = report.modules.get("practices")
+    if health is not None:
+        rows.append(("Platform Health", f"{health.score.overall} ({health.score.grade})"))
+        rows.append(("Platform Health coverage", f"{health.score.coverage:.0%}"))
+    rows.extend(
+        [
+            ("Generated", meta.generated_at),
+            ("Collected", meta.collected_at or "-"),
+            ("API version", meta.api_version or "-"),
+            ("Scanning user", meta.scanning_user or "-"),
+            ("Profile", meta.scanning_profile or "-"),
+            ("Tool", f"sfsec {meta.tool_version}"),
+        ]
     )
     lines = ["| | |", "| --- | --- |"]
     for label, value in rows:
@@ -132,6 +140,7 @@ def _finding(finding: Finding) -> list[str]:
         f"### {finding.rule_id} — {_inline(finding.title)}",
         "",
         f"**Severity:** {finding.severity.value}  ",
+        f"**Module:** {finding.module}  ",
         f"**Status:** {finding.status.value}  ",
         f"**Fingerprint:** `{finding.fingerprint}`",
         "",

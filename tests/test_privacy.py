@@ -133,6 +133,7 @@ def test_logs_and_rule_errors_scrub_emails() -> None:
         description="d",
         risk="r",
         remediation="m",
+        module="security",
         fn=boom,
     )
     snapshot = load_snapshot("tests/fixtures/snapshots/hardened_org.json")

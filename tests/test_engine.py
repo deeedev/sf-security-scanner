@@ -165,8 +165,15 @@ def test_registry_lists_the_full_catalogue() -> None:
         "CODE": 12,
         "MON": 5,
         "DATA": 3,
+        "BPA": 16,
+        "BPF": 8,
+        "BPL": 9,
+        "BPD": 6,
+        "BPU": 5,
+        "BPX": 4,
+        "BPO": 2,
     }
-    assert len(rule_ids()) == 91
+    assert len(rule_ids()) == 141
     with pytest.raises(RuntimeError, match="duplicate rule"):
         register_rule(get_rule("HC-001"))
 
@@ -194,6 +201,7 @@ def test_missing_dataset_is_not_evaluated_and_errors_do_not_stop_the_run() -> No
         description="d",
         risk="r",
         remediation="m",
+        module="security",
         fn=boom,
     )
     report = analyze(snapshot, rules=[get_rule("HC-001"), broken], now=WHEN, generated_at=GENERATED)
@@ -219,6 +227,7 @@ def test_health_check_fallback_is_excluded_from_coverage() -> None:
         description="d",
         risk="r",
         remediation="m",
+        module="security",
         fn=lambda _ctx: [],
     )
     report = analyze(snapshot, rules=[fallback], now=WHEN, generated_at=GENERATED)

@@ -23,6 +23,8 @@ def register_rule(rule: Rule) -> None:
     for reference in rule.references:
         if not str(reference).startswith("https://"):
             raise RuntimeError(f"{rule.id} reference is not an https URL: {reference}")
+    if rule.module not in {"security", "practices"}:
+        raise RuntimeError(f"{rule.id} module must be security or practices")
     _RULES[rule.id] = rule
 
 

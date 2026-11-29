@@ -70,6 +70,7 @@ known-first-party = ["sfsec", "tests"]
 "src/sfsec/cli.py" = ["PLR0917"]
 "src/sfsec/collect/soql.py" = ["S608"]
 "src/sfsec/collect/datasets/special.py" = ["S608"]
+"src/sfsec/collect/datasets/practices.py" = ["S608"]
 
 [tool.mypy]
 python_version = "3.10"

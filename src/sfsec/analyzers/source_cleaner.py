@@ -22,6 +22,8 @@ def clean_source(source: str, *, language: str = "apex", strings: bool = True) -
         return ""
     if language not in {"apex", "javascript", "markup"}:
         language = "apex"
+    if _has_nothing_to_blank(source, language):
+        return source
     chars = list(source)
     index = 0
     length = len(source)
@@ -149,6 +151,15 @@ def _consume_until_brace(source: str, chars: list[str], index: int, *, blank: bo
             continue
         index += 1
     return index
+
+
+def _has_nothing_to_blank(source: str, language: str) -> bool:
+    """True when the body cannot contain a comment or a string for this language."""
+    if language == "markup":
+        return "<!--" not in source
+    if "'" in source or '"' in source or "/" in source:
+        return False
+    return language != "javascript" or "`" not in source
 
 
 def _blank(chars: list[str], start: int, stop: int) -> None:

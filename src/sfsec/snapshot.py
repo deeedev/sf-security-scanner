@@ -53,6 +53,7 @@ class SnapshotOptions(BaseModel):
 
     include_source: bool = True
     redact_pii: bool = False
+    deep: bool = False
 
 
 class SnapshotMeta(BaseModel):

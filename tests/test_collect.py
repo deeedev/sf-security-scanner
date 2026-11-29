@@ -37,11 +37,22 @@ def _collect(org: FakeOrg, **kwargs: object):
 _WHEN = datetime(2026, 11, 28, 10, 0, tzinfo=timezone.utc)
 
 
+def test_deep_collect_runs_skew_queries_and_records_cost() -> None:
+    snapshot, _org = _collect(FakeOrg(), deep=True)
+    dataset = snapshot.datasets["data_skew"]
+    assert dataset.status == "ok"
+    assert dataset.records[-1]["kind"] == "cost"
+    assert dataset.records[-1]["threshold"] == 10000
+    assert snapshot.meta.options.deep is True
+
+
 def test_collect_full_org_projects_and_orders_dependencies(tmp_path) -> None:
     snapshot, org = _collect(FakeOrg())
     load_datasets()
     assert set(snapshot.datasets) == {dataset.name for dataset in all_datasets()}
-    assert all(dataset.status == "ok" for dataset in snapshot.datasets.values())
+    assert "EntityDefinition.QualifiedApiName" in (snapshot.datasets["field_definitions"].query or "")
+    assert snapshot.datasets["data_skew"].status == "skipped"
+    assert all(dataset.status == "ok" for name, dataset in snapshot.datasets.items() if name != "data_skew")
     blob = json.dumps(snapshot.model_dump(mode="json"))
     assert "attributes" not in blob
     assert session_token() not in blob
