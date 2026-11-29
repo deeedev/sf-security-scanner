@@ -157,11 +157,12 @@ def check_refresh_policy(ctx: RuleContext) -> RuleOutcome:
     title="Connected app has Full scope and relaxes IP restrictions",
     category="Integrations",
     severity=Severity.HIGH,
-    requires=("connected_apps_metadata",),
+    requires=(),
     description=(
         "Full scope together with ipRelaxation BYPASS is high. Api plus RefreshToken with BYPASS is high. "
         "Full scope on its own is medium. An external client app uses the same thresholds: Full, or Api plus "
         "RefreshToken, with ipRelaxationPolicyType Bypass or Bypass_2factor is high. "
+        "The rule runs when either connected app metadata or external client app metadata was read. "
         "distributionState is included as evidence. A metadata name that could not be read is partial data "
         "and is not a pass."
     ),
@@ -178,6 +179,9 @@ def check_refresh_policy(ctx: RuleContext) -> RuleOutcome:
 )
 def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
     """Connected app has Full scope and relaxes IP restrictions."""
+    blocked = _oauth_metadata_block(ctx)
+    if blocked:
+        return skip(blocked)
     findings = []
     for app in _apps(ctx):
         scopes = {scope.lower() for scope in app["scopes"]}
@@ -209,11 +213,11 @@ def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
     title="Connected app does not require PKCE or a secret for refresh",
     category="Integrations",
     severity=Severity.LOW,
-    requires=("connected_apps_metadata",),
+    requires=(),
     description=(
         "isPkceRequired or isSecretRequiredForRefreshToken is explicitly false on a connected app or an "
-        "external client app. The rule is not evaluated when neither field was collected. "
-        "A metadata name that could not be read is partial data and is not a pass."
+        "external client app. The rule runs when either metadata dataset was read, and it is not evaluated "
+        "when neither field was collected. A metadata name that could not be read is partial data and is not a pass."
     ),
     risk=(
         "A public client that refreshes tokens without PKCE, or a confidential client that refreshes without its "
@@ -228,6 +232,9 @@ def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
 )
 def check_pkce(ctx: RuleContext) -> RuleOutcome:
     """Connected app does not require PKCE or a secret for refresh."""
+    blocked = _oauth_metadata_block(ctx)
+    if blocked:
+        return skip(blocked)
     apps = _apps(ctx)
     gap = _partial_gap(ctx)
     if not apps or not any(app["saw_pkce_fields"] for app in apps):
@@ -540,12 +547,23 @@ def _tokens_for(ctx: RuleContext, app: dict[str, Any]) -> list[dict[str, Any]]:
     return matched
 
 
+def _oauth_metadata_block(ctx: RuleContext) -> str | None:
+    """Skip only when neither connected-app nor external-client-app metadata was read."""
+    blocks: list[str] = []
+    for name in ("connected_apps_metadata", "external_client_apps"):
+        status, reason = ctx.dataset_status(name)
+        if status == "ok":
+            return None
+        blocks.append(f"{name}: {reason or status}")
+    return "not evaluated; missing dataset " + "; ".join(blocks)
+
+
 def _partial_gap(ctx: RuleContext) -> str | None:
     """Failed metadata names are partial data. A rule that would pass must not."""
     parts: list[str] = []
     for name in ("connected_apps_metadata", "external_client_apps"):
         dataset = ctx.snapshot.datasets.get(name)
-        if dataset is None or dataset.status != "ok" or not dataset.failed_names:
+        if dataset is None or dataset.status not in {"ok", "error"} or not dataset.failed_names:
             continue
         shown = ", ".join(dataset.failed_names[:20])
         parts.append(f"{name}: {shown}")

@@ -7,7 +7,9 @@
           <fullName>SFSEC_Vuln_Eca_plcy</fullName>
           <externalClientApplication>SFSEC_Vuln_Eca</externalClientApplication>
           <ipRelaxationPolicyType>Bypass</ipRelaxationPolicyType>
+          <isClientCredentialsFlowEnabled>false</isClientCredentialsFlowEnabled>
           <label>SFSEC Vuln Eca Policy</label>
+          <requiredSessionLevel>STANDARD</requiredSessionLevel>
           <permittedUsersPolicyType>AllSelfAuthorized</permittedUsersPolicyType>
           <refreshTokenPolicyType>Infinite</refreshTokenPolicyType>
         </records>

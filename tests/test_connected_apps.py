@@ -190,7 +190,7 @@ def test_eca_fixture_merge_drops_secrets_and_keeps_policies() -> None:
     assert "555-0100" not in blob
     assert record["fullName"] == "SFSEC_Vuln_Eca"
     assert record["distributionState"] == "Local"
-    assert record["scopes"] == ["Full", "Api", "RefreshToken"]
+    assert record["scopes"] == ["Api", "Full", "RefreshToken"]
     assert record["permittedUsersPolicyType"] == "AllSelfAuthorized"
     assert record["refreshTokenPolicyType"] == "Infinite"
     assert record["ipRelaxationPolicyType"] == "Bypass"
@@ -289,3 +289,57 @@ def test_disabled_external_client_app_plugin_is_not_a_finding() -> None:
     ]
     report = analyze(snapshot, only=("INTEG-003", "INTEG-004"), now=WHEN, generated_at=GENERATED)
     assert all(item.status == Status.PASS for item in report.results)
+
+
+def test_unreadable_connected_app_does_not_hide_a_weak_external_client_app() -> None:
+    snapshot = build_snapshot("insecure_org")
+    current = snapshot.datasets["connected_apps_metadata"]
+    snapshot.datasets["connected_apps_metadata"] = current.model_copy(
+        update={
+            "status": "error",
+            "reason": "UNKNOWN_EXCEPTION: An unexpected error occurred",
+            "records": [],
+            "failures": ["CPQIntegrationUserApp"],
+            "failed_names": ["CPQIntegrationUserApp:UNKNOWN_EXCEPTION"],
+        }
+    )
+    report = analyze(snapshot, only=("INTEG-004", "INTEG-005"), now=WHEN, generated_at=GENERATED)
+    by_id = {item.rule_id: item for item in report.results}
+    assert by_id["INTEG-004"].status == Status.FAIL
+    assert by_id["INTEG-004"].findings[0].evidence["partial_data"].startswith("partial data:")
+    assert by_id["INTEG-005"].status == Status.FAIL
+
+
+def test_unreadable_connected_app_is_not_a_pass_when_nothing_else_is_weak() -> None:
+    snapshot = build_snapshot("hardened_org")
+    current = snapshot.datasets["connected_apps_metadata"]
+    snapshot.datasets["connected_apps_metadata"] = current.model_copy(
+        update={
+            "status": "error",
+            "reason": "UNKNOWN_EXCEPTION: An unexpected error occurred",
+            "records": [],
+            "failures": ["CPQIntegrationUserApp"],
+            "failed_names": ["CPQIntegrationUserApp:UNKNOWN_EXCEPTION"],
+        }
+    )
+    report = analyze(snapshot, only=("INTEG-004", "INTEG-005"), now=WHEN, generated_at=GENERATED)
+    for result in report.results:
+        assert result.status == Status.NOT_EVALUATED
+        assert result.reason is not None
+        assert result.reason.startswith("partial data:")
+
+
+def test_both_oauth_metadata_datasets_missing_is_not_evaluated() -> None:
+    snapshot = build_snapshot("insecure_org")
+    for name in ("connected_apps_metadata", "external_client_apps"):
+        current = snapshot.datasets[name]
+        snapshot.datasets[name] = current.model_copy(
+            update={"status": "unavailable", "reason": "NOT_FOUND", "records": [], "failed_names": []}
+        )
+    report = analyze(snapshot, only=("INTEG-004", "INTEG-005"), now=WHEN, generated_at=GENERATED)
+    for result in report.results:
+        assert result.status == Status.NOT_EVALUATED
+        assert result.reason is not None
+        assert result.reason.startswith("not evaluated; missing dataset")
+        assert "connected_apps_metadata" in result.reason
+        assert "external_client_apps" in result.reason

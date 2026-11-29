@@ -9,8 +9,12 @@
           <consumerKey>3MVGexampleConsumerKey</consumerKey>
           <consumerSecret>secret-must-not-be-stored</consumerSecret>
           <externalClientApplication>SFSEC_Vuln_Eca</externalClientApplication>
+          <isClientCredentialsFlowEnabled>false</isClientCredentialsFlowEnabled>
+          <isCodeCredFlowEnabled>false</isCodeCredFlowEnabled>
           <isConsumerSecretOptional>true</isConsumerSecretOptional>
+          <isDeviceFlowEnabled>false</isDeviceFlowEnabled>
           <isPkceRequired>false</isPkceRequired>
+          <isRefreshTokenRotationEnabled>true</isRefreshTokenRotationEnabled>
           <isSecretRequiredForRefreshToken>false</isSecretRequiredForRefreshToken>
           <label>SFSEC Vuln Eca Global</label>
           <oauthLink>00DFAKEORG001:consumer</oauthLink>

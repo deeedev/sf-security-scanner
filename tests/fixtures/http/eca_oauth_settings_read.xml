@@ -5,8 +5,9 @@
       <result>
         <records xsi:type="ExtlClntAppOauthSettings">
           <fullName>SFSEC_Vuln_Eca_oauth</fullName>
-          <commaSeparatedOauthScopes>Full, Api, RefreshToken</commaSeparatedOauthScopes>
+          <commaSeparatedOauthScopes>Api, Full, RefreshToken</commaSeparatedOauthScopes>
           <externalClientApplication>SFSEC_Vuln_Eca</externalClientApplication>
+          <isFirstPartyAppEnabled>false</isFirstPartyAppEnabled>
           <label>SFSEC Vuln Eca Oauth</label>
           <oauthLink>00DFAKEORG001:consumer</oauthLink>
         </records>
