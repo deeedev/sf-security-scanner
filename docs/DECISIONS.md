@@ -415,6 +415,11 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - `sfsec scan` exit 1 is a successful seed when findings are at or above
   `high`. Exit 2 or 3 fails the script. Reports go to `reports/scratch`,
   which is gitignored.
+- A trusted IP range of `0.0.0.0-255.255.255.255` is rejected at org
+  creation: the platform allows at most 2^24 addresses across all ranges.
+  The seeded range is `0.0.0.0-0.1.0.0` (65537 addresses), which is above the
+  NET-001 high threshold of 65536 and under the platform cap. NET-001
+  critical cannot be seeded on this org.
 - Session and password rules marked `fallback_for="HC"` stay
   `NOT_EVALUATED` when Health Check risks are collected. The scratch admin
   has Modify All Data, so those weaknesses are expected on HC-002 or HC-003

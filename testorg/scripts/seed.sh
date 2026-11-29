@@ -19,9 +19,11 @@ import sys
 from pathlib import Path
 
 text = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+text = re.sub(r"https?://\S+", "[url]", text)
 text = re.sub(r"[\w.+-]+@[\w.-]+", "[redacted]", text)
 text = re.sub(r"\b00D[A-Za-z0-9]{12,18}\b", "[org]", text)
 text = re.sub(r"\b005[A-Za-z0-9]{12,18}\b", "[user]", text)
+text = re.sub(r"\b[a-z0-9-]+\.(my\.)?salesforce\.com\b", "[host]", text)
 lines = [line for line in text.splitlines() if line.strip()]
 print("\n".join(lines[-40:]))
 PY
