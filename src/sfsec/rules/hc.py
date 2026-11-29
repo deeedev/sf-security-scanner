@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sfsec.engine.models import AffectedItem, Severity, Status
@@ -144,5 +145,17 @@ def _risk_findings(ctx: RuleContext, rule_id: str, accepted: dict[str, Severity]
 
 
 def _risk_name(record: dict[str, Any]) -> str:
+    """Normalise Health Check risk labels across API versions.
+
+    ``High Risk``, ``HIGH_RISK``, and ``HIGH-RISK`` all become ``HIGH_RISK``.
+    """
     value = record.get("risk") or record.get("RiskType") or record.get("SettingRiskCategory") or ""
-    return str(value).strip().upper()
+    text = re.sub(r"[^A-Za-z0-9]+", "_", str(value).strip()).strip("_").upper()
+    aliases = {
+        "HIGH": "HIGH_RISK",
+        "MEDIUM": "MEDIUM_RISK",
+        "LOW": "LOW_RISK",
+        "INFO": "INFORMATIONAL",
+        "INFORMATION": "INFORMATIONAL",
+    }
+    return aliases.get(text, text)

@@ -9,6 +9,7 @@ from sfsec.coerce import as_true
 from sfsec.collect.datasets.base import from_api_error, make_dataset, unavailable
 from sfsec.collect.soql import (
     ID_RE,
+    chunk_ids,
     plan_soql,
     project_records,
     soql_id,
@@ -28,8 +29,6 @@ _USER_FIELDS = (
 )
 _USER_RELATIONSHIPS = ("Profile.Name", "Profile.UserType")
 _MFA_PAGE = 200
-_IN_CHUNK = 100
-
 
 class ScanningUserDataset:
     """The user running the scan, plus Modify All Data / View Setup / Manage MFA flags."""
@@ -120,9 +119,10 @@ class FieldPermissionsGuestDataset:
         records: list[dict[str, Any]] = []
         queries: list[str] = []
         truncated = False
-        for chunk in _chunks(guest_ids, _IN_CHUNK):
+        prefix = f"SELECT {', '.join(plan.selected)} FROM FieldPermissions WHERE ParentId IN ("
+        for chunk in chunk_ids(guest_ids, prefix=prefix):
             quoted = ", ".join(soql_id(value) for value in chunk)
-            soql = f"SELECT {', '.join(plan.selected)} FROM FieldPermissions WHERE ParentId IN ({quoted}) ORDER BY Id"
+            soql = f"{prefix}{quoted}) ORDER BY Id"
             queries.append(soql)
             remaining = ctx.max_records - len(records)
             try:
@@ -184,6 +184,17 @@ class MfaMethodsDataset:
             total = client.query_count("SELECT COUNT() FROM TwoFactorMethodsInfo")
         except SalesforceApiError as exc:
             return from_api_error("rest", exc, query="SELECT COUNT() FROM TwoFactorMethodsInfo")
+        if total > 2000:
+            # OFFSET is rejected above 2000. UserId IN chunks cover the rest of the org.
+            collected = self._by_user_id(
+                client,
+                ctx,
+                plan,
+                SalesforceApiError(400, "NUMBER_OUTSIDE_VALID_RANGE", "OFFSET"),
+            )
+            if collected.status == "ok" and total > len(collected.records):
+                collected.truncated = True
+            return collected
         records: list[dict[str, Any]] = []
         offset = 0
         truncated = total > ctx.max_records
@@ -193,10 +204,13 @@ class MfaMethodsDataset:
                 batch = client.query(soql)
             except SalesforceApiError as exc:
                 if _offset_rejected(exc):
-                    if records:
+                    fallback = self._by_user_id(client, ctx, plan, exc)
+                    if records and fallback.status == "ok":
+                        seen = {row.get("UserId") for row in records}
+                        records.extend(row for row in fallback.records if row.get("UserId") not in seen)
                         truncated = True
                         break
-                    return self._by_user_id(client, ctx, plan, exc)
+                    return fallback
                 return from_api_error("rest", exc, query=soql)
             if not batch:
                 break
@@ -227,9 +241,10 @@ class MfaMethodsDataset:
             row.get("Id") for row in users.records if isinstance(row.get("Id"), str) and ID_RE.fullmatch(row["Id"])
         ]
         records: list[dict[str, Any]] = []
-        for chunk in _chunks(user_ids, _IN_CHUNK):
+        prefix = f"SELECT {', '.join(plan.selected)} FROM TwoFactorMethodsInfo WHERE UserId IN ("
+        for chunk in chunk_ids([value for value in user_ids if isinstance(value, str)], prefix=prefix):
             quoted = ", ".join(soql_id(value) for value in chunk)
-            soql = f"SELECT {', '.join(plan.selected)} FROM TwoFactorMethodsInfo WHERE UserId IN ({quoted})"
+            soql = f"{prefix}{quoted})"
             try:
                 batch = client.query(soql, cap=ctx.max_records - len(records))
             except SalesforceApiError as exc:
@@ -440,7 +455,7 @@ def _capability_flags(client: SalesforceClient, user: dict[str, Any]) -> tuple[d
     assignment_ids = _assignment_ids(client, user_id, missing)
     profile_id = user.get("ProfileId")
     clauses: list[str] = []
-    for chunk in _chunks(assignment_ids, _IN_CHUNK):
+    for chunk in chunk_ids(assignment_ids, prefix="SELECT Id FROM PermissionSet WHERE Id IN ("):
         quoted = ", ".join(soql_id(value) for value in chunk)
         clauses.append(f"Id IN ({quoted})")
     if isinstance(profile_id, str) and ID_RE.fullmatch(profile_id) and "ProfileId" in field_names:
@@ -494,10 +509,6 @@ def _guest_permission_set_ids(ctx: Any) -> list[str]:
             if row.get("AssigneeId") in guest_users and isinstance(row.get("PermissionSetId"), str):
                 ids.add(row["PermissionSetId"])
     return sorted(value for value in ids if ID_RE.fullmatch(value))
-
-
-def _chunks(values: list[str], size: int) -> list[list[str]]:
-    return [values[index : index + size] for index in range(0, len(values), size)]
 
 
 def _offset_rejected(exc: SalesforceApiError) -> bool:

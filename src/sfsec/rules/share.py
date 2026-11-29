@@ -20,7 +20,7 @@ _ORG_DEFAULTS = {
 }
 _READWRITE = {"readwrite", "readwritetransfer", "fullaccess", "edit", "publicreadwrite", "all"}
 _PRIVATE = {"private", "none", "hidden", ""}
-_CONTROLLED = {"controlledbyparent", "controlledbycampaign"}
+_CONTROLLED = {"controlledbyparent", "controlledbycampaign", "controlledbyleadorcontact"}
 _EDIT_ACCESS = {"edit", "all", "readwrite", "fullaccess"}
 _LISTS = ("sharingCriteriaRules", "sharingOwnerRules", "sharingGuestRules", "sharingTerritoryRules")
 

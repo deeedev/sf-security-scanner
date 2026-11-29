@@ -27,18 +27,18 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | PRV-02 | medium | `src/sfsec/collect/datasets/standard.py` | fixed (unused fields dropped, login IPs always /24, public URL stays host-only) |
 | PRV-03 | medium | `docs/PRIVACY.md` | fixed |
 | PRV-04 | medium | `src/sfsec/scrub.py` | fixed (emails stripped from logs and rule errors; `tests/test_privacy.py`) |
-| EDGE-20 | medium | `src/sfsec/collect/datasets/special.py:188` | confirmed |
+| EDGE-20 | medium | `src/sfsec/collect/soql.py` | fixed (URL-budget IN chunks, MFA above 2000 rows, second EntityDefinition page, partial_data evidence; `tests/test_edge.py`) |
 | EDGE-21 | high | `src/sfsec/client/http.py` | fixed (refresh lock, one refresh reused by other workers; `tests/test_client.py`) |
-| EDGE-22 | medium | `src/sfsec/cli.py:138` | confirmed |
+| EDGE-22 | medium | `src/sfsec/cli.py` | fixed (`scan --strict` exits 3 and still writes the report; `tests/test_edge.py`) |
 | EDGE-23 | medium | `src/sfsec/cli.py` | fixed (exit 130, atomic writes; `tests/test_output_safety.py`) |
 | EDGE-24 | medium | `src/sfsec/client/http.py` | fixed (failed readMetadata names kept, other chunks kept; `tests/test_output_safety.py`) |
-| EDGE-25 | medium | `src/sfsec/collect/datasets/base.py:85` | confirmed |
-| EDGE-26 | low | `src/sfsec/timeutil.py:24` | confirmed |
-| EDGE-27 | low | `src/sfsec/collect/soql.py:139` | already handled |
+| EDGE-25 | medium | `src/sfsec/engine/runner.py` | fixed (unlicensed datasets stay NOT_EVALUATED with an actionable hint; `tests/test_edge.py`) |
+| EDGE-26 | low | `src/sfsec/timeutil.py` | fixed (fractional `+0000`, Z, date-only; rules do not call `datetime.now`; `tests/test_edge.py`) |
+| EDGE-27 | low | `src/sfsec/collect/soql.py` | already handled; regression test locks the org namespace clause |
 | EDGE-28 | medium | `src/sfsec/auth.py` | fixed (same host policy as SEC-11, including sandbox, scratch, mil, and China hosts) |
-| EDGE-29 | low | `src/sfsec/engine/suppressions.py:20` | confirmed |
-| EDGE-30 | low | `src/sfsec/engine/baseline.py:7` | confirmed |
-| RULE-31 | medium | `src/sfsec/rules/hc.py:146`, `share.py:22`, `engine/context.py:118` | confirmed |
+| EDGE-29 | low | `src/sfsec/config.py` | fixed (safe YAML, unknown keys, bad severities, unknown suppression ids warn; `tests/test_edge.py`) |
+| EDGE-30 | low | `src/sfsec/engine/runner.py` | fixed (different org or tool major version warns; the diff still runs; org ids are not printed) |
+| RULE-31 | medium | `src/sfsec/rules/auth.py` | fixed (OWD values, Health Check risk aliases, user types, frozen users still count; `tests/test_edge.py`) |
 | RULE-32 | medium | `src/sfsec/rules/code.py` | fixed (test classes excluded from CODE-002/003/009; multiline and quoted-annotation fixtures) |
 | QUAL-33 | medium | `pyproject.toml:56` | confirmed |
 | QUAL-34 | low | repo root | confirmed |

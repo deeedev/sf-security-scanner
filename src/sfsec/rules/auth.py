@@ -78,7 +78,7 @@ def check_user_mfa(ctx: RuleContext) -> RuleOutcome:
     missing = [
         user
         for user in active_users(ctx)
-        if user.get("UserType") == "Standard" and not _federated(user) and not _enrolled(ctx, str(user["Id"]))
+        if _interactive_internal(ctx, user) and not _federated(user) and not _enrolled(ctx, str(user["Id"]))
     ]
     if not missing:
         return done()
@@ -311,6 +311,37 @@ def check_password_api_logins(ctx: RuleContext) -> RuleOutcome:
         affected=flagged,
         evidence={"total": len(flagged)},
     )
+
+
+def _interactive_internal(ctx: RuleContext, user: dict[str, Any]) -> bool:
+    """Standard users who sign in to the UI. API-only and integration licences are excluded.
+
+    Chatter-only (CsnOnly), guest, and portal UserType values are not Standard.
+    A frozen user stays in this set: freezing is a separate finding.
+    """
+    if user.get("IsActive") is not True or user.get("UserType") != "Standard":
+        return False
+    if not isinstance(user.get("Id"), str):
+        return False
+    if "PermissionsApiUserOnly" in ctx.effective_permissions(str(user["Id"])):
+        return False
+    return not _integration_licence(user)
+
+
+def _integration_licence(user: dict[str, Any]) -> bool:
+    """True when the snapshot already carries a Salesforce Integration user licence.
+
+    The collector does not query UserLicense. A missing field is not a match.
+    """
+    profile = user.get("Profile")
+    if not isinstance(profile, dict):
+        return False
+    licence = profile.get("UserLicense")
+    if isinstance(licence, dict):
+        licence = licence.get("Name")
+    if not isinstance(licence, str):
+        return False
+    return "integration" in licence.lower()
 
 
 def _federated(user: dict[str, Any]) -> bool:

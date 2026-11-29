@@ -136,6 +136,32 @@ def soql_id(value: str) -> str:
     return f"'{value}'"
 
 
+def chunk_ids(ids: Sequence[str], *, prefix: str, budget: int = 12_000) -> list[list[str]]:
+    """Split ids so ``prefix + quoted ids`` stays under the URL budget.
+
+    Salesforce rejects query URLs around 16 KB. 12 KB leaves room for the
+    host, the API path, and encoding.
+    """
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    used = len(prefix)
+    for value in ids:
+        if not ID_RE.fullmatch(value):
+            continue
+        token = f"'{value}'"
+        extra = len(token) if not current else len(token) + 2
+        if current and used + extra > budget:
+            chunks.append(current)
+            current = [value]
+            used = len(prefix) + len(token)
+            continue
+        current.append(value)
+        used += extra
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 def namespace_clause(field: str, namespace: str | None) -> str:
     """Org-owned filter: null namespace, plus the org namespace when it is a safe token."""
     if namespace and NAMESPACE_RE.fullmatch(namespace):

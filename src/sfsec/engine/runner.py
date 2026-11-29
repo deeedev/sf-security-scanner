@@ -34,6 +34,16 @@ logger = logging.getLogger("sfsec.engine")
 
 HC_FALLBACK_REASON = "covered by Salesforce Health Check (HC-002/HC-003)"
 
+_FEATURE_HINTS = {
+    "networks": "Experience Cloud is not enabled, or this user cannot read Network",
+    "sites": "Salesforce Sites is not enabled, or this user cannot read Site",
+    "encryption_secrets": "Shield Platform Encryption is not licensed, or this user cannot read TenantSecret",
+    "event_log_files": "Event Monitoring is not licensed, or this user cannot read EventLogFile",
+    "health_check": "Health Check requires Modify All Data",
+    "health_check_risks": "Health Check requires Modify All Data",
+    "mfa_methods": "Manage Multi-Factor Authentication in API is required to read TwoFactorMethodsInfo",
+}
+
 
 def analyze(
     snapshot: Snapshot,
@@ -89,6 +99,12 @@ def analyze(
     score.coverage = round(coverage_ratio(results, disabled_ids=disabled_in_run), 4)
     if score.coverage < 0.70:
         warnings.append(f"coverage {score.coverage:.0%} is below 70%; some rules were not evaluated")
+    known_ids = {rule.id for rule in (rules if rules is not None else all_rules())}
+    for suppression in active_config.suppressions:
+        if suppression.rule not in known_ids:
+            warnings.append(f"suppression for unknown rule {suppression.rule} was ignored")
+    if baseline is not None:
+        warnings.extend(_baseline_warnings(snapshot, baseline))
     report = Report(
         meta=_meta(snapshot, stamped),
         score=score,
@@ -183,6 +199,7 @@ def _run_rule(
         status = Status.PASS
     if findings and status == Status.PASS:
         status = Status.FAIL
+    _note_partial(findings, rule, context)
     return RuleResult(
         rule_id=rule.id,
         status=status,
@@ -190,6 +207,45 @@ def _run_rule(
         reason=outcome.reason,
         duration_ms=0,
     )
+
+
+def _note_partial(findings: list[Finding], rule: Rule, context: RuleContext) -> None:
+    """Tell a reader when a finding was computed from a truncated dataset."""
+    partial = [
+        name
+        for name in rule.requires
+        if (dataset := context.snapshot.datasets.get(name)) is not None and dataset.truncated
+    ]
+    if not partial or not findings:
+        return
+    note = "partial data: " + ", ".join(partial)
+    for finding in findings:
+        evidence = dict(finding.evidence)
+        evidence["partial_data"] = note
+        finding.evidence = evidence
+
+
+def _baseline_warnings(snapshot: Snapshot, baseline: Report) -> list[str]:
+    """Warn when the baseline org or tool major version differs. The diff still runs.
+
+    Org ids are not included in the warning.
+    """
+    warnings: list[str] = []
+    current_org = snapshot.meta.org.id
+    previous_org = baseline.meta.org_id
+    if current_org and previous_org and current_org != previous_org:
+        warnings.append("baseline is from a different org; the diff is still shown")
+    current = _major(snapshot.meta.tool_version)
+    previous = _major(baseline.meta.tool_version)
+    if current and previous and current != previous:
+        warnings.append(
+            f"baseline was produced by sfsec {previous}.x and this run is {current}.x; the diff is still shown"
+        )
+    return warnings
+
+
+def _major(version: str) -> str:
+    return version.split(".", 1)[0] if version else ""
 
 
 def _missing_datasets(rule: Rule, context: RuleContext, permissions: dict[str, str]) -> str | None:
@@ -201,6 +257,9 @@ def _missing_datasets(rule: Rule, context: RuleContext, permissions: dict[str, s
         why = reason or status
         permission = permissions.get(name)
         hint = f" (needs {permission})" if permission else ""
+        feature = _FEATURE_HINTS.get(name, "")
+        if feature and feature not in why:
+            hint = f"{hint}. {feature}"
         parts.append(f"{name}: {why}{hint}")
     if not parts:
         return None

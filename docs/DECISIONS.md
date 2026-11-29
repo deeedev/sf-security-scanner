@@ -742,3 +742,34 @@ Kept, and the rules that read them:
 Info logs do not include record bodies. The log formatter and rule-error
 text strip email addresses as well as session ids and bearer tokens.
 `docs/PRIVACY.md` is the operator note.
+
+## Phase 6 — large orgs, config, and rule semantics
+
+- SOQL `IN` lists are split so the query text stays under 12 KB. That is inside
+  the roughly 16 KB URL limit after the host and the path.
+- `TwoFactorMethodsInfo` uses `LIMIT`/`OFFSET` only when the count is 2000 or
+  less. Above that, or when OFFSET is rejected, rows are read with `UserId IN`
+  chunks. A count larger than the rows collected marks the dataset truncated.
+- A finding whose required dataset is truncated gets
+  `evidence.partial_data`. The rule result stays FAIL or PASS.
+- An unavailable Network, Site, TenantSecret, EventLogFile, Health Check, or
+  TwoFactorMethodsInfo dataset stays `NOT_EVALUATED`. The reason names the
+  licence or permission. It is not an error. Connected-app metadata that
+  returns `UNKNOWN_EXCEPTION` stays an error, matching the live validation.
+- `parse_datetime` drops fractional seconds before `fromisoformat` so
+  `2026-11-28T10:00:00.000+0000` parses on Python 3.10. Rules do not call
+  `datetime.now`.
+- A baseline from another org, or from a different sfsec major version, adds
+  a warning and the diff still runs. The warning does not contain org ids.
+- A suppression whose rule id is not in the catalogue warns and is ignored.
+  YAML is loaded with `safe_load` only.
+- Health Check risk text is normalised (`High Risk` and `HIGH_RISK` match).
+  OWD `ControlledByLeadOrContact` is treated like the other controlled-by
+  values and is not a finding.
+- AUTH-001 lists active `UserType` Standard users only. Chatter-only, guest,
+  portal, SSO (`FederationIdentifier`), API-only
+  (`PermissionsApiUserOnly`), and a user whose snapshot already has a
+  Salesforce Integration licence name are excluded. The collector does not
+  query `UserLicense`; a missing licence is not treated as an integration
+  user. Frozen users stay in privilege and administrator findings. Inactive
+  users and a permission set with no active assignee do not.

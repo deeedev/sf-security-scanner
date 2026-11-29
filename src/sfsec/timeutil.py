@@ -33,6 +33,8 @@ def parse_datetime(value: Any) -> datetime | None:
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
     text = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", text)
+    # Python 3.10 fromisoformat rejects fractional seconds on some builds.
+    text = re.sub(r"\.\d+", "", text)
     try:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
             parsed = datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
