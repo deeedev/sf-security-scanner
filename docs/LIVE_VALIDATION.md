@@ -265,9 +265,21 @@ Automation 67, Data Model 100, Experience 100, Limits 100, Operations 100.
 The same report's security score is 49, grade F, coverage 0.9079. That score
 is the security module only. It includes one critical AUTH-002 finding
 (two administrators have no MFA method), which the earlier 0.2.0 scan did not
-have. The top-level `score` stays the security score.
+have. The top-level `score` stays the security score because security ran.
 
-`data_skew` ran 8 aggregate queries (cap 20 groups, threshold 10,000) and
+A review re-run of `sfsec scan --target-org sfsec-scratch --deep` reproduced
+those figures, including ERROR 0. `sfsec scan --target-org sfsec-exp --deep`
+exits 1 with no ERROR. Its security result is unchanged from the phase 7
+table: score 49, grade F, coverage 0.9737, FAIL 49, PASS 25, NOT_EVALUATED 17.
+Platform Health on that org is 69, grade D, coverage 0.9800. Practices
+findings: critical 0, high 1, medium 11, low 70, info 0. Practices rules:
+FAIL 5, PASS 44, NOT_EVALUATED 1, ERROR 0. The fails are BPA-012, BPA-010,
+BPA-011, BPA-013, and BPU-002. Practices metadata was not deployed there.
+BPL-008 is NOT_EVALUATED for the same Developer Edition reason. Category
+scores: Access Model 98, Apex Quality 72, Automation 100, Data Model 100,
+Experience 100, Limits 100, Operations 100.
+
+On `sfsec-scratch`, `data_skew` ran 8 aggregate queries (cap 20 groups, threshold 10,000) and
 returned no groups. `field_definitions` is ok. Describe selected `DurableId`,
 `QualifiedApiName`, and `Description`. `InlineHelpText` is not a column on
 this API. Seven objects were queried (the five standard objects plus the two
@@ -304,4 +316,4 @@ character usage, `System.debug` volume, obsolete flow versions, flow API
 version, every `/limits` rule, role depth, inactive job owners, Classic
 users, Visualforce and Aura inventory, enhanced domain, and async job
 failures are PASS. The seeded classes are small, on API 62.0, and the org is
-not near a limit. No practices rule is ERROR.  |
+not near a limit. No practices rule is ERROR.
