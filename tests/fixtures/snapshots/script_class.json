@@ -1,0 +1,48 @@
+{
+  "datasets": {
+    "apex_classes": {
+      "missing_fields": [],
+      "query": "SELECT Id FROM ApexClass",
+      "reason": null,
+      "records": [
+        {
+          "ApiVersion": "62.0",
+          "Body": "public without sharing class Injected {\n    @AuraEnabled\n    public static void go() {}\n}\n",
+          "Id": "01pSCRIPT000001",
+          "Name": "<script>alert(1)</script>",
+          "Status": "Active"
+        }
+      ],
+      "source": "tooling",
+      "status": "ok",
+      "truncated": false
+    }
+  },
+  "meta": {
+    "api_calls": 0,
+    "api_version": "62.0",
+    "collected_at": "2026-11-28T10:00:00Z",
+    "options": {
+      "include_source": true,
+      "redact_pii": false
+    },
+    "org": {
+      "edition": "Developer Edition",
+      "id": "00DFAKEORG001",
+      "instance": "NA1",
+      "is_sandbox": false,
+      "name": "</title><script>alert(1)</script>",
+      "namespace": null
+    },
+    "scanning_user": {
+      "has_manage_mfa_api": true,
+      "has_modify_all_data": true,
+      "has_view_setup": true,
+      "id": "005USER00000001",
+      "profile": "System Administrator",
+      "username": "ada@example.test"
+    },
+    "tool_version": "0.1.0"
+  },
+  "schema_version": 1
+}

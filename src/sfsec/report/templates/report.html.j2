@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{ csp_hash }}'">
+<title>sfsec report — {{ org_name }}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f0e8;
+  --ink: #1c2430;
+  --muted: #5c6570;
+  --card: #fffdf8;
+  --line: #ddd4c6;
+  --accent: #1f6b4a;
+  --accent-ink: #f4fff8;
+  --track: #e4ddd2;
+  --critical: #9c2f2f;
+  --high: #b85c38;
+  --medium: #8a6a2f;
+  --low: #2f6b52;
+  --info: #3e5168;
+  --shadow: 0 1px 0 rgba(28, 36, 48, 0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161c;
+    --ink: #ece7df;
+    --muted: #b4b0a6;
+    --card: #1c222b;
+    --line: #343b46;
+    --accent: #7dcea8;
+    --accent-ink: #102118;
+    --track: #2a313b;
+    --critical: #f0a3a3;
+    --high: #f0b59a;
+    --medium: #e6c98a;
+    --low: #9dceb6;
+    --info: #c5d0dc;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+}
+main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+header.top { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 24px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+h3 { font-size: 15px; margin: 16px 0 8px; }
+p { margin: 0 0 10px; }
+.muted { color: var(--muted); }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+.summary { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); }
+.dial { width: 150px; height: 150px; }
+.dial-track, .dial-value { fill: none; stroke-width: 8; }
+.dial-track { stroke: var(--track); }
+.dial-value { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; }
+.dial-score { font-size: 32px; font-weight: 650; fill: currentColor; }
+.dial-grade { font-size: 14px; fill: var(--muted); }
+.stats { display: flex; flex-wrap: wrap; gap: 16px 28px; }
+.stat strong { display: block; font-size: 20px; }
+.banner { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #f3e2c2; color: #5c4314; }
+@media (prefers-color-scheme: dark) {
+  .banner { background: #3a3018; color: #f0e2c0; }
+}
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--track); margin: 8px 0; }
+.bar span { display: block; height: 100%; }
+.bar-critical, .swatch.critical { background: var(--critical); }
+.bar-high, .swatch.high { background: var(--high); }
+.bar-medium, .swatch.medium { background: var(--medium); }
+.bar-low, .swatch.low { background: var(--low); }
+.bar-info, .swatch.info { background: var(--info); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px 18px; list-style: none; padding: 0; margin: 0; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.cards li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.card-grade { float: right; font-weight: 650; color: var(--accent); }
+.cards strong { display: block; font-size: 22px; }
+section { margin-top: 28px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 12px; }
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+select, input[type="search"] {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  min-width: 160px;
+}
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+tr[hidden] { display: none; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.pill.critical { background: var(--critical); }
+.pill.high { background: var(--high); }
+.pill.medium { background: var(--medium); }
+.pill.low { background: var(--low); }
+.pill.info { background: var(--info); }
+@media (prefers-color-scheme: dark) {
+  .pill { color: #14181f; }
+}
+details summary { cursor: pointer; font-weight: 600; }
+details p, details ul, details pre { margin-top: 8px; }
+pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); padding: 10px; border-radius: 8px; font-size: 12px; }
+code { font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
+a { color: var(--accent); }
+.meta { width: 100%; }
+.meta th { width: 180px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media print {
+  body { background: #fff; color: #000; }
+  .filters, .no-print { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .summary, .cards li, table, pre { box-shadow: none; }
+  details, details > * { display: block !important; }
+  a { color: #000; text-decoration: none; }
+  tr, .cards li { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <p class="eyebrow">sfsec {{ tool_version }}</p>
+      <h1>{{ org_name }}</h1>
+      <p class="muted">{{ org_edition }} · {{ sandbox_label }} · {{ org_id }}</p>
+    </div>
+    <p class="muted">Generated {{ generated_at }}</p>
+  </header>
+
+  <section id="summary" class="summary" aria-label="Executive summary">
+    <svg class="dial" viewBox="0 0 120 120" role="img" aria-label="Score {{ score }} out of 100, grade {{ grade }}">
+      <circle class="dial-track" cx="60" cy="60" r="46"></circle>
+      <circle class="dial-value" cx="60" cy="60" r="46" stroke-dasharray="{{ dial_filled }} {{ dial_gap }}"></circle>
+      <text class="dial-score" x="60" y="58" text-anchor="middle">{{ score }}</text>
+      <text class="dial-grade" x="60" y="78" text-anchor="middle">Grade {{ grade }}</text>
+    </svg>
+    <div>
+      <div class="stats">
+        <div class="stat"><strong>{{ grade }}</strong><span class="muted">Grade</span></div>
+        <div class="stat"><strong>{{ coverage_label }}</strong><span class="muted">Coverage</span></div>
+        <div class="stat"><strong>{{ severity_total }}</strong><span class="muted">Findings</span></div>
+      </div>
+      <div class="bar" role="img" aria-label="Findings by severity">
+        {% for item in severities %}
+        <span class="bar-{{ item.name }}" style="width: {{ item.width }}%"></span>
+        {% endfor %}
+      </div>
+      <ul class="legend">
+        {% for item in severities %}
+        <li><span class="swatch {{ item.name }}"></span> {{ item.name }} {{ item.count }}</li>
+        {% endfor %}
+      </ul>
+      {% if coverage_low %}
+      <p class="banner" id="coverage-warning">Coverage is below 70%. Treat the score as partial.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section id="categories">
+    <h2>Category scores</h2>
+    {% if categories %}
+    <ul class="cards">
+      {% for card in categories %}
+      <li>
+        <span class="card-grade">{{ card.grade }}</span>
+        <strong>{{ card.score }}</strong>
+        <span>{{ card.name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No category scores.</p>
+    {% endif %}
+  </section>
+
+  <section id="findings">
+    <h2>Findings</h2>
+    <div class="filters">
+      <div>
+        <label for="filter-severity">Severity</label>
+        <select id="filter-severity">
+          <option value="all">All severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+          <option value="info">Info</option>
+        </select>
+      </div>
+      <div>
+        <label for="filter-category">Category</label>
+        <select id="filter-category">
+          <option value="all">All categories</option>
+          {% for name in category_options %}
+          <option value="{{ name }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="filter-status">Status</label>
+        <select id="filter-status">
+          <option value="all">All statuses</option>
+          <option value="FAIL">Fail</option>
+          <option value="SUPPRESSED">Suppressed</option>
+        </select>
+      </div>
+      <div>
+        <label for="filter-search">Search</label>
+        <input id="filter-search" type="search" placeholder="Rule, text, or id">
+      </div>
+    </div>
+    <p id="filter-empty" hidden>No findings match the filters.</p>
+    {% if has_findings %}
+    <table>
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Rule</th>
+          <th>Finding</th>
+          <th>Category</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for finding in findings %}
+        <tr data-finding data-severity="{{ finding.severity }}" data-category="{{ finding.category }}" data-status="{{ finding.status }}" data-text="{{ finding.search }}">
+          <td><span class="pill {{ finding.severity }}">{{ finding.severity }}</span></td>
+          <td><code>{{ finding.rule_id }}</code></td>
+          <td>
+            <details>
+              <summary>{{ finding.title }}</summary>
+              <p>{{ finding.summary }}</p>
+              <h3>Description</h3>
+              <p>{{ finding.description }}</p>
+              <h3>Risk</h3>
+              <p>{{ finding.risk }}</p>
+              <h3>Remediation</h3>
+              <p>{{ finding.remediation }}</p>
+              <h3>Affected</h3>
+              {% if finding.affected %}
+              <ul>
+                {% for item in finding.affected %}
+                <li>{{ item.type }} <code>{{ item.id }}</code> {{ item.name }} {% if item.detail %}— {{ item.detail }}{% endif %}</li>
+                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="muted">No affected items.</p>
+              {% endif %}
+              <h3>Evidence</h3>
+              <pre>{{ finding.evidence }}</pre>
+              <h3>References</h3>
+              {% if finding.references or finding.plain_references %}
+              <ul>
+                {% for link in finding.references %}
+                <li><a href="{{ link }}">{{ link }}</a></li>
+                {% endfor %}
+                {% for link in finding.plain_references %}
+                <li>{{ link }}</li>
+                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="muted">No references.</p>
+              {% endif %}
+              <p class="muted">Fingerprint <code>{{ finding.fingerprint }}</code></p>
+            </details>
+          </td>
+          <td>{{ finding.category }}</td>
+          <td>{{ finding.status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No findings.</p>
+    {% endif %}
+  </section>
+
+  <section id="not-evaluated">
+    <h2>Not evaluated</h2>
+    {% if not_evaluated %}
+    <ul>
+      {% for item in not_evaluated %}
+      <li><code>{{ item.rule_id }}</code> — {{ item.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Every selected rule was evaluated.</p>
+    {% endif %}
+  </section>
+
+  {% if errors %}
+  <section id="errors">
+    <h2>Errors</h2>
+    <ul>
+      {% for item in errors %}
+      <li><code>{{ item.rule_id }}</code> — {{ item.reason }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if warnings %}
+  <section id="warnings">
+    <h2>Warnings</h2>
+    <ul>
+      {% for warning in warnings %}
+      <li>{{ warning }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section id="metadata">
+    <h2>Scan metadata</h2>
+    <table class="meta">
+      <tbody>
+        <tr><th>Org</th><td>{{ org_name }}</td></tr>
+        <tr><th>Org id</th><td>{{ org_id }}</td></tr>
+        <tr><th>Edition</th><td>{{ org_edition }}</td></tr>
+        <tr><th>Org type</th><td>{{ sandbox_label }}</td></tr>
+        <tr><th>Scanning user</th><td>{{ scanning_user }}</td></tr>
+        <tr><th>Profile</th><td>{{ scanning_profile }}</td></tr>
+        <tr><th>API version</th><td>{{ api_version }}</td></tr>
+        <tr><th>Collected</th><td>{{ collected_at }}</td></tr>
+        <tr><th>Generated</th><td>{{ generated_at }}</td></tr>
+        <tr><th>Tool</th><td>sfsec {{ tool_version }}</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  {% if diff %}
+  <section id="diff">
+    <h2>Baseline diff</h2>
+    <p>New {{ diff.new_count }}. Resolved {{ diff.resolved_count }}. Unchanged {{ diff.unchanged }}.</p>
+    {% if diff.new %}
+    <h3>New</h3>
+    <ul>
+      {% for item in diff.new %}
+      <li><code>{{ item.fingerprint }}</code> {{ item.severity }} {{ item.rule_id }} — {{ item.title }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if diff.resolved %}
+    <h3>Resolved</h3>
+    <ul>
+      {% for item in diff.resolved %}
+      <li><code>{{ item.fingerprint }}</code> {{ item.severity }} {{ item.rule_id }} — {{ item.title }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+<script>{{ filter_script | safe }}</script>
+</body>
+</html>

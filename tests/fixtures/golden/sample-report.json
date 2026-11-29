@@ -1,0 +1,299 @@
+{
+  "diff": {
+    "new": [
+      {
+        "fingerprint": "1111111111111111",
+        "rule_id": "PRIV-001",
+        "severity": "critical",
+        "title": "Too many | admins"
+      }
+    ],
+    "resolved": [
+      {
+        "fingerprint": "0000000000000000",
+        "rule_id": "SESS-001",
+        "severity": "medium",
+        "title": "Session timeout was long"
+      }
+    ],
+    "unchanged_count": 2
+  },
+  "meta": {
+    "api_version": "62.0",
+    "collected_at": "2026-11-28T10:00:00Z",
+    "generated_at": "2026-11-28T12:00:00Z",
+    "org_edition": "Developer Edition",
+    "org_id": "00DFAKEORG001",
+    "org_is_sandbox": true,
+    "org_name": "Example Org",
+    "scanning_profile": "System | Administrator",
+    "scanning_user": "ada@example.test",
+    "tool_version": "0.1.0"
+  },
+  "results": [
+    {
+      "duration_ms": 0,
+      "findings": [
+        {
+          "affected": [
+            {
+              "detail": "Modify All Data",
+              "id": "005USER00000001",
+              "name": "ada",
+              "type": "User"
+            },
+            {
+              "detail": null,
+              "id": "005USER00000002",
+              "name": "bea",
+              "type": "User"
+            }
+          ],
+          "category": "Privileged Access",
+          "description": "More active users hold Modify All Data than the threshold.",
+          "evidence": {
+            "threshold": 3,
+            "total": 2
+          },
+          "fingerprint": "1111111111111111",
+          "references": [
+            "https://help.salesforce.com/s/articleView?id=sf.users_profiles_about.htm&type=5"
+          ],
+          "remediation": "Setup > Users > Permission Sets. Remove Modify All Data.",
+          "risk": "A stolen admin session can change the whole org.",
+          "rule_id": "PRIV-001",
+          "severity": "critical",
+          "status": "FAIL",
+          "summary": "first line\nsecond line",
+          "suppressed": false,
+          "suppression_reason": null,
+          "title": "Too many | admins"
+        }
+      ],
+      "reason": null,
+      "rule_id": "PRIV-001",
+      "status": "FAIL"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [
+        {
+          "affected": [
+            {
+              "detail": "line 1",
+              "id": "01pLEAK00000001",
+              "name": "Leak",
+              "type": "ApexClass"
+            }
+          ],
+          "category": "Custom Code",
+          "description": "Classes declared without sharing that also expose an entry point run in system mode.",
+          "evidence": {
+            "kind": "without_entry",
+            "line": 1,
+            "snippet": "public without sharing class Leak {",
+            "total": 1
+          },
+          "fingerprint": "2222222222222222",
+          "references": [
+            "https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_keywords_sharing.htm"
+          ],
+          "remediation": "Setup > Custom Code > Apex Classes. Declare the class with sharing.",
+          "risk": "Callers inherit the class sharing mode.",
+          "rule_id": "CODE-001",
+          "severity": "high",
+          "status": "FAIL",
+          "summary": "Leak: without sharing class exposes an entry point",
+          "suppressed": false,
+          "suppression_reason": null,
+          "title": "Apex sharing keywords on entry points"
+        }
+      ],
+      "reason": null,
+      "rule_id": "CODE-001",
+      "status": "FAIL"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [
+        {
+          "affected": [
+            {
+              "detail": "http://plain.example.test",
+              "id": "0rpUNSAFE000001",
+              "name": "Unsafe",
+              "type": "RemoteSite"
+            },
+            {
+              "detail": null,
+              "id": "0rpHTTP00000001",
+              "name": null,
+              "type": "RemoteSite"
+            }
+          ],
+          "category": "Network",
+          "description": "An active remote site uses http.",
+          "evidence": {
+            "total": 2
+          },
+          "fingerprint": "3333333333333333",
+          "references": [],
+          "remediation": "Setup > Security > Remote Site Settings. Use https.",
+          "risk": "Traffic can be read on the network.",
+          "rule_id": "NET-003",
+          "severity": "medium",
+          "status": "FAIL",
+          "summary": "Unsafe calls http://plain.example.test",
+          "suppressed": false,
+          "suppression_reason": null,
+          "title": "Remote site allows cleartext"
+        }
+      ],
+      "reason": null,
+      "rule_id": "NET-003",
+      "status": "FAIL"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [
+        {
+          "affected": [],
+          "category": "Password Policy",
+          "description": "Users can reuse a recent password.",
+          "evidence": {
+            "total": 0
+          },
+          "fingerprint": "4444444444444444",
+          "references": [],
+          "remediation": "",
+          "risk": "",
+          "rule_id": "PWD-009",
+          "severity": "low",
+          "status": "FAIL",
+          "summary": "The history length is short.",
+          "suppressed": false,
+          "suppression_reason": null,
+          "title": "Password hint is weak"
+        }
+      ],
+      "reason": null,
+      "rule_id": "PWD-009",
+      "status": "FAIL"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [
+        {
+          "affected": [
+            {
+              "detail": null,
+              "id": "0H4000000000001",
+              "name": "Loose App",
+              "type": "ConnectedApp"
+            }
+          ],
+          "category": "Integrations",
+          "description": "Informational inventory.",
+          "evidence": {
+            "total": 1
+          },
+          "fingerprint": "5555555555555555",
+          "references": [
+            "Salesforce Security Guide",
+            "https://help.salesforce.com/s/articleView?id=sf.connected_app_overview.htm&type=5"
+          ],
+          "remediation": "Review Setup > Apps > Connected Apps.",
+          "risk": "None beyond visibility.",
+          "rule_id": "ZZZ-001",
+          "severity": "info",
+          "status": "FAIL",
+          "summary": "One connected app is installed.",
+          "suppressed": false,
+          "suppression_reason": null,
+          "title": "Inventory of connected apps"
+        }
+      ],
+      "reason": null,
+      "rule_id": "ZZZ-001",
+      "status": "FAIL"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [
+        {
+          "affected": [
+            {
+              "detail": "last login missing",
+              "id": "005USER00000001",
+              "name": "ada",
+              "type": "User"
+            }
+          ],
+          "category": "User Hygiene",
+          "description": "The account is still active.",
+          "evidence": {
+            "total": 1
+          },
+          "fingerprint": "6666666666666666",
+          "references": [
+            "https://help.salesforce.com/s/articleView?id=sf.users_deactivate.htm&type=5"
+          ],
+          "remediation": "Setup > Users. Deactivate the user.",
+          "risk": "An old account can be reused.",
+          "rule_id": "USER-001",
+          "severity": "high",
+          "status": "FAIL",
+          "summary": "ada has not logged in.",
+          "suppressed": true,
+          "suppression_reason": "break-glass admin, reviewed quarterly",
+          "title": "Inactive user still enabled"
+        }
+      ],
+      "reason": null,
+      "rule_id": "USER-001",
+      "status": "FAIL"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [],
+      "reason": "dataset missing from snapshot",
+      "rule_id": "HC-001",
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "duration_ms": 0,
+      "findings": [],
+      "reason": "ValueError: boom",
+      "rule_id": "CODE-099",
+      "status": "ERROR"
+    }
+  ],
+  "score": {
+    "by_category": {
+      "Custom Code": 80,
+      "Privileged Access": 40
+    },
+    "coverage": 0.5,
+    "grade": "C",
+    "overall": 70
+  },
+  "summary": {
+    "findings": {
+      "critical": 1,
+      "high": 1,
+      "info": 1,
+      "low": 1,
+      "medium": 1
+    },
+    "rules": {
+      "ERROR": 1,
+      "FAIL": 6,
+      "NOT_EVALUATED": 1,
+      "PASS": 0
+    },
+    "suppressed": 1
+  },
+  "warnings": [
+    "coverage 50% is below 70%\nstill partial"
+  ]
+}

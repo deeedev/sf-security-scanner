@@ -26,7 +26,12 @@ def render_console(
         console.print(_summary_line(report))
         return
     meta = report.meta
-    sandbox = "sandbox" if meta.org_is_sandbox else "production"
+    if meta.org_is_sandbox is True:
+        sandbox = "sandbox"
+    elif meta.org_is_sandbox is False:
+        sandbox = "production"
+    else:
+        sandbox = "unknown"
     console.print(
         f"sfsec {meta.tool_version}  {meta.org_name or '(unknown org)'} "
         f"({meta.org_edition or 'unknown edition'}, {sandbox})"

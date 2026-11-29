@@ -288,3 +288,48 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - No live org was contacted. No network calls were added to tests.
 - Code findings are heuristic. Managed-package bodies are still not scanned.
 - Guest checks read configuration. They do not open a site.
+
+## Phase 3 — report writers
+
+- Modules are `html_report.py`, `sarif_report.py`, `markdown_report.py`,
+  `csv_report.py`, and `diff_report.py`, matching `json_report.py`. The plan
+  tree's shorter names are these same modules. Diff text lives in
+  `diff_report.py` because the tree listing did not name a renderer.
+- The HTML template is read from the file beside the module. Hatch
+  force-includes it so the wheel contains it. Jinja autoescape is on. The one
+  script block is a constant, marked safe, and hashed into
+  `script-src 'sha256-...'`. There are no inline event handlers. `style-src
+  'unsafe-inline'` is required because the stylesheet and the severity-bar
+  widths are inline. Nothing is loaded from a CDN.
+- Finding rows expand with `<details>`, so they work with that script policy.
+  Filters are severity, category, status, and a text search. The search
+  attribute is capped at 12,000 characters. The visible text is not capped.
+- SARIF is JSON with sorted keys so the file is deterministic.
+  `properties.security-severity` is a string (`9.5`, `8.0`, `5.5`, `3.0`,
+  `0.0`), which is the form GitHub's SARIF examples use. A `region` is written
+  only when a line number of at least 1 is known (`evidence.line`, or an
+  affected detail that is exactly `line N`). Otherwise the artifact URI is
+  still set and the region is omitted, because a region without `startLine`,
+  `charOffset`, or `byteOffset` fails the schema.
+- Code paths follow an SFDX layout. Apex classes, triggers, pages, and
+  components use `force-app/main/default/<folder>/<Name><ext>`. An Aura
+  finding uses `aura/<Name>/<Name>.cmp`. The finding only carries the bundle
+  developer name, so a controller or helper is not given its own file name.
+  An LWC finding uses `FilePath` when it already looks like a path, and
+  otherwise `lwc/<Name>/<Name>.js`. `.` and `..` segments are dropped. Other
+  characters are percent-encoded.
+- A suppressed SARIF result has an external suppression and no
+  `baselineState`. Unsuppressed results are `new` or `unchanged` when the
+  report has a diff.
+- CSV writes one row per affected item. A finding with none still writes one
+  row. Every finding is included, including suppressed ones, and the status
+  column stays the model status. A cell is prefixed with `'` when the first
+  character after ASCII space, tab, CR, or LF is `=`, `+`, `-`, or `@`.
+- Markdown collapses newlines to spaces. A table cell escapes `|`.
+- Console prints `unknown` when `org_is_sandbox` is missing. HTML and
+  Markdown do the same. A missing flag is not treated as production.
+- SARIF tests use `jsonschema` `Draft4Validator` and a format checker. The
+  vendored schema is draft-04. `jsonschema` is a dev dependency only.
+- The golden JSON and Markdown files are a constructed report, not a dump of
+  `insecure_org`. The insecure snapshot is still rendered in tests: its SARIF
+  is schema-validated, and its HTML is checked for a single script element.
