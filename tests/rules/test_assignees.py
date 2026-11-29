@@ -8,6 +8,7 @@ from sfsec.engine.models import Status
 from sfsec.engine.registry import get_rule
 from sfsec.engine.runner import analyze
 from sfsec.rules import load_rules
+from sfsec.rules.support import permset_label
 from sfsec.snapshot import Snapshot
 from tests.org_factory import (
     PROFILE_ADMIN,
@@ -66,6 +67,19 @@ def _object(item_id: str, parent: str, sobject: str, *, view: bool = False, modi
         "PermissionsViewAllRecords": view,
         "PermissionsModifyAllRecords": modify,
     }
+
+
+def test_profile_owned_permission_set_uses_the_profile_name() -> None:
+    assert (
+        permset_label(
+            {
+                "Label": "00eFAKEPROFILE1",
+                "Name": "X00eFAKEPROFILE1",
+                "Profile": {"Name": "Analytics Cloud Integration User", "UserType": "Standard"},
+            }
+        )
+        == "Analytics Cloud Integration User"
+    )
 
 
 def test_priv009_one_finding_per_assigned_permission_set() -> None:

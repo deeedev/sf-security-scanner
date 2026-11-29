@@ -138,6 +138,12 @@ def is_sensitive(name: str, sensitive: set[str]) -> bool:
 
 
 def permset_label(permset: dict[str, Any]) -> str:
+    """Human name. A profile-owned set stores its id in Label and Name; Profile.Name is the label."""
+    profile = permset.get("Profile")
+    if isinstance(profile, dict):
+        name = profile.get("Name")
+        if isinstance(name, str) and name:
+            return name
     for key in ("Label", "Name", "Id"):
         value = permset.get(key)
         if isinstance(value, str) and value:

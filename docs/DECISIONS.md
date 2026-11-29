@@ -558,6 +558,10 @@ when `User.ProfileId` matches a profile-owned permission set, or when
 `AssigneeId` is an active user. `IsActive` must be boolean true. An assignee
 who is not in the users dataset does not count.
 
+A profile-owned permission set stores the profile id in `Label` and `X` plus
+that id in `Name`. `permset_label` uses `Profile.Name` when it is present, so
+a finding is titled with the profile name. `Label` is the fallback.
+
 Guest profiles are the exception. They count as assigned when any active guest
 user exists, or when any site is Active or any network is Live, Active, or
 under construction. That is org-wide: one active site makes every guest
