@@ -10,9 +10,16 @@ All Data, View Setup, and Manage MFA in API. Daily API requests were not exhaust
 `sfsec` requested API 62.0.
 
 `sfsec scan --target-org sfsec-scratch --out reports/scratch --format console,json,html,sarif,csv,md`
-exits 1 under the default fail threshold `high`. Score 0, grade F, coverage 0.8947.
-Findings: critical 0, high 33, medium 228, low 3, info 6.
+exits 1 under the default fail threshold `high`. Score 69, grade D, coverage 0.8947.
+Findings: critical 0, high 33, medium 41, low 3, info 6.
 Rules: FAIL 35, PASS 33, NOT_EVALUATED 23, ERROR 0.
+The overall score is the rounded mean of categories that had an evaluated rule,
+then capped at 69 because there is an unsuppressed high finding and no critical
+finding. Category scores are Authentication 97, Custom Code 45, Data Exposure 100,
+Guest Access 100, Health Check 70, Integrations 100, Monitoring 99, Network 75,
+Password Policy 100, Privileged Access 77, Session Security 94, Sharing 85,
+User Hygiene 89. Password Policy stays 100 because every password rule was
+`NOT_EVALUATED` under Health Check, so that category is not in the mean.
 Reports written and left untracked: `report.json`, `report.html`, `report.sarif`,
 `report.csv`, `report.md`, `snapshot.json`.
 
@@ -61,9 +68,12 @@ Reports written and left untracked: `report.json`, `report.html`, `report.sarif`
 | `connected_apps_metadata` | error `UNKNOWN_EXCEPTION` | See INTEG-004 and INTEG-005 |
 | `networks` | unavailable `NOT_FOUND` | See GUEST-001 and GUEST-007 |
 
-PRIV-009 FAILs with 189 medium findings. Those are standard permission sets that grant
-view-all or modify-all on a configured sensitive object. The seeded permission set is
-excluded from PRIV-009 because it has Modify All Data, which PRIV-003 already reports.
+PRIV-009 FAILs with 2 medium findings, one per permission set that an active user
+holds. They are the Analytics Cloud Integration User and Analytics Cloud Security
+User profiles. Each finding lists Account, Asset, Case, Contact, Contract, Lead,
+Opportunity, and Order, all with view all and not modify all. Standard permission
+sets with no active assignee are not findings. The seeded permission set is still
+excluded because it has Modify All Data, which PRIV-003 already reports.
 PRIV-010 is NOT_EVALUATED because `PermissionsBypassMFAForUiLogins` is not on this org.
 
 Regression tests use scrubbed shapes for the Health Check `ORDER BY` error, the

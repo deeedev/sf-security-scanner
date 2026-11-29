@@ -527,8 +527,9 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   PRIV-001 stays a pass because the Modify All Data count is 2 and the
   default threshold fires only above 3.
 - PRIV-009 does not list the seeded permission set. That set has Modify All
-  Data, which the rule skips so PRIV-003 can report it. The medium findings
-  are other permission sets on the configured sensitive objects.
+  Data, which the rule skips so PRIV-003 can report it. The first scan's
+  medium count included permission sets with no active assignee. The rescan
+  after the assignee filter is in `docs/LIVE_VALIDATION.md`.
 
 ## Review fixes — overall score
 
