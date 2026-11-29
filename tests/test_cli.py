@@ -153,7 +153,8 @@ def test_default_fail_on_is_high_and_none_disables(tmp_path: Path) -> None:
     assert medium.exit_code == 0
     baseline = tmp_path / "base.json"
     wrote = RUNNER.invoke(
-        cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", "json", "--out", str(baseline), "--fail-on", "none"]
+        cli,
+        ["analyze", str(ROOT / "hardened_org.json"), "--format", "json", "--out", str(baseline), "--fail-on", "none"],
     )
     assert wrote.exit_code == 0
     new_but_disabled = RUNNER.invoke(
