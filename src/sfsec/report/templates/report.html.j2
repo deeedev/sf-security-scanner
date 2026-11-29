@@ -94,6 +94,16 @@ p { margin: 0 0 10px; }
 .cards li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .card-grade { float: right; font-weight: 650; color: var(--accent); }
 .cards strong { display: block; font-size: 22px; }
+.score-legend {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+}
+.score-legend strong { color: var(--ink); }
 section { margin-top: 28px; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 12px; }
 .views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
@@ -372,6 +382,7 @@ a { color: var(--accent); }
   {% if show_security %}
   <section id="categories">
     <h2>Security category scores</h2>
+    <p class="score-legend"><strong>0–100</strong> is the category score. The letter is the grade: <strong>A</strong> 90+, <strong>B</strong> 80+, <strong>C</strong> 70+, <strong>D</strong> 60+, <strong>F</strong> below 60.</p>
     {% if categories %}
     <ul class="cards">
       {% for card in categories %}
@@ -391,6 +402,7 @@ a { color: var(--accent); }
   {% if health_categories %}
   <section id="platform-health">
     <h2>Platform Health</h2>
+    <p class="score-legend"><strong>0–100</strong> is the category score. The letter is the grade: <strong>A</strong> 90+, <strong>B</strong> 80+, <strong>C</strong> 70+, <strong>D</strong> 60+, <strong>F</strong> below 60.</p>
     <ul class="cards">
       {% for card in health_categories %}
       <li>

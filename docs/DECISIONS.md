@@ -139,8 +139,10 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   The CLI passes it. An exception in one rule becomes `ERROR` with the exception
   type and a scrubbed message; the traceback is appended only with `--debug`.
   Other rules still run.
-- `GUEST-002`'s declared severity is `critical`, so its score cap is 30 even when an
-  individual finding is high (read on a sensitive object).
+- `GUEST-002`'s declared severity is `high`, so its category deduction is capped
+  at 16. A View All or Modify All finding is still `critical` and caps the
+  overall score at 49. Read or create on a sensitive object is `medium` and
+  does not.
 
 ## Seed-rule details
 
@@ -157,9 +159,10 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - `SESS-006`: only an explicit false on `enableCSRFOnGet` or `enableCSRFOnPost`
   fails. Missing keys are skipped. No `sessionSettings`, no CSRF keys, or an empty
   dataset is `NOT_EVALUATED`.
-- `GUEST-002`: one finding per guest permission set and object. View All, Modify All,
-  Create, Edit, or Delete is critical. Read on a sensitive object is high. No guest
-  permission sets is a pass.
+- `GUEST-002`: one finding per guest permission set and object. View All Records
+  or Modify All Records is critical. Edit or Delete is high. Read or Create on a
+  sensitive object is medium. Read, and Create on any other object, is not a
+  finding. No guest permission sets is a pass.
 - `CODE-001` runs on cleaned source (comments and string contents blanked, offsets
   kept). `without sharing` plus an entry point is high, an entry point with no
   sharing keyword is medium, and `without sharing` with no entry point is info.
@@ -1122,3 +1125,39 @@ text strip email addresses as well as session ids and bearer tokens.
 - `analyze` writes HTML by default, with the console summary and JSON. Passing
   `--format` without `html` still writes only the named formats and does not
   open a browser. JSON remains the canonical model.
+- Each Security category card and each Platform Health card shows a 0–100
+  score and a letter. The page states that scale above those grids: A 90+,
+  B 80+, C 70+, D 60+, F below 60, the same floors as `grade_for`. The legend
+  is static text in the template. It does not change the score.
+
+## Guest least privilege
+
+Experience Cloud and Sites need a guest user. Salesforce's guest user policy
+allows that user Read and Create, and removes View All, Modify All, Edit, and
+Delete. Guest org-wide defaults are Private. The only supported record grant
+is a criteria-based guest user sharing rule, and its maximum access is Read.
+A rule with no criteria shares every record of the object.
+
+`GUEST-002` follows that split. Read on an object outside `sensitive_objects`,
+and Create on such an object, are not findings. Read or Create on a sensitive
+object is medium. Edit or Delete is high. View All Records or Modify All
+Records is critical. `SHARE-004` treats a guest rule with no `criteriaItems`
+as critical, guest access above Read as high, and a criteria-based Read rule
+on a sensitive object as medium. A criteria-based Read rule on any other
+object is not a finding.
+
+`GUEST-005` is unchanged in result: `without sharing` granted to a guest is
+critical, and an `@AuraEnabled` or `@RemoteAction` method without `with sharing`
+or `inherited sharing` is high. A class that declares either keyword is not a
+finding. Salesforce requires `with sharing` on Aura methods a guest can run.
+
+Mandiant's public scanner for this exposure is AuraInspector, repository
+[google/aura-inspector](https://github.com/google/aura-inspector), described in
+[Auditing Salesforce Aura for Data Exposure](https://cloud.google.com/blog/topics/threat-intelligence/auditing-salesforce-aura-data-exposure/).
+It reads the guest Aura context from outside the org. The misconfiguration it
+demonstrates is guest access to every record of an object. These rules score
+that configuration. They do not call the Aura endpoint. The Salesforce pages
+are [Secure guest users](https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5),
+[guest user record access](https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5),
+[guest sharing rules](https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5),
+and the [Spring '22 guest permission release note](https://help.salesforce.com/s/articleView?id=release-notes.rn_experiences_guest_user_license_update.htm&language=en_US&release=236&type=5).

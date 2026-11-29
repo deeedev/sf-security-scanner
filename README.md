@@ -275,8 +275,8 @@ The security module is the score you gate CI on.
 | Session Security | Timeout, lock sessions to IP and domain, logout on timeout, clickjack, CSRF, HttpOnly, XSS and content sniffing, cache and autocomplete, email and IP enforcement, HTTPS and Login As | [Session settings](https://help.salesforce.com/s/articleView?id=sf.admin_sessions.htm&type=5) |
 | Password Policy | Length, complexity, invalid attempts, lockout, history, obscured secret answer, expiration | [Password policies](https://help.salesforce.com/s/articleView?id=sf.security_overview_passwords.htm&type=5). Expiration `Never` is informational. The finding names NIST Special Publication 800-63B: forced rotation is not required when MFA is enforced. |
 | Network | Org and profile trusted IP ranges, remote site settings, CSP trusted sites, CORS origins, named credentials that use `http://` | [Network access](https://help.salesforce.com/s/articleView?id=sf.security_networkaccess.htm&type=5), [remote sites](https://help.salesforce.com/s/articleView?id=sf.configuring_remoteproxy.htm&type=5), [CSP trusted sites](https://help.salesforce.com/s/articleView?id=sf.csp_trusted_sites.htm&type=5), [CORS](https://help.salesforce.com/s/articleView?id=sf.extend_code_cors.htm&type=5) |
-| Sharing | External and internal org-wide defaults on sensitive objects, custom-object external access, sharing rules that open records to guests, portals, or everyone | [Org-wide defaults](https://help.salesforce.com/s/articleView?id=sf.security_sharing_owd_about.htm&type=5), [sharing rules](https://help.salesforce.com/s/articleView?id=sf.security_about_sharing_rules.htm&type=5) |
-| Guest Access | Active sites, guest object access, API Enabled, view-all and name lookup, insecure Apex, field access on sensitive objects, guest settings, flows a guest can run | [Secure guest users](https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5) |
+| Sharing | External and internal org-wide defaults on sensitive objects, custom-object external access, unbounded guest sharing, criteria-based guest sharing on a sensitive object, portal and internal-edit rules | [Org-wide defaults](https://help.salesforce.com/s/articleView?id=sf.security_sharing_owd_about.htm&type=5), [sharing rules](https://help.salesforce.com/s/articleView?id=sf.security_about_sharing_rules.htm&type=5), [guest sharing rules](https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5) |
+| Guest Access | Active sites, guest object permissions scored against least privilege, API Enabled, view-all and name lookup, insecure Apex, field access on sensitive objects, guest settings, flows a guest can run | [Secure guest users](https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5), [guest record access](https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5), [guest sharing rules](https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5) |
 | Integrations | Connected-app self-authorization, unused OAuth tokens, refresh-token lifetime, Full scope with relaxed IP restrictions, PKCE and refresh secrets, certificates, installed packages, named-credential principals | [Connected apps](https://help.salesforce.com/s/articleView?id=sf.connected_app_overview.htm&type=5), [OAuth settings](https://help.salesforce.com/s/articleView?id=sf.connected_app_manage_oauth.htm&type=5), [certificates](https://help.salesforce.com/s/articleView?id=sf.security_keys_about.htm&type=5) |
 | Custom Code | Sharing keywords, dynamic SOQL and SOSL, CRUD and FLS, hardcoded secrets and ids, Visualforce encoding, Aura and LWC DOM sinks, `http://` callouts, sensitive debug, weak hashes, open redirects, old API versions | [Sharing keywords](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_keywords_sharing.htm), [SOQL injection](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/pages_security_tips_soql_injection.htm), [enforcing CRUD and FLS](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_perms_enforcing.htm), [secure coding](https://developer.salesforce.com/docs/atlas.en-us.secure_coding_guide.meta/secure_coding_guide/secure_coding_guidelines.htm), [Visualforce XSS](https://developer.salesforce.com/docs/atlas.en-us.pages.meta/pages/pages_security_tips_xss.htm) |
 | Monitoring | Risky setup changes in 90 days, Event Monitoring log files, Transaction Security policies, long-lived or guest trace flags, a scan that ran in a sandbox | [Setup audit trail](https://help.salesforce.com/s/articleView?id=sf.admin_monitorsetup.htm&type=5), [Event Monitoring](https://help.salesforce.com/s/articleView?id=sf.elf_event_monitoring.htm&type=5), [Transaction Security](https://help.salesforce.com/s/articleView?id=sf.enhanced_transaction_security_about.htm&type=5) |
@@ -296,6 +296,37 @@ enforcing it for the whole method. Managed-package source is not queried.
 Guest checks read configuration. They do not open a site or log in as the
 guest user. Shield and Event Monitoring are presence checks, not log-content
 analysis.
+
+### Guest users
+
+A public Experience Cloud site or Salesforce Site has one guest user. Some
+object access is expected. [Guest user security](https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5)
+allows that profile Read and Create, and removes View All, Modify All, Edit,
+and Delete. [Guest record access](https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5)
+keeps guest org-wide defaults Private. Records are published only through a
+[guest user sharing rule](https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5),
+which is criteria-based and Read only. The Spring '22 release note records
+the same object-permission limit:
+[read and create only](https://help.salesforce.com/s/articleView?id=release-notes.rn_experiences_guest_user_license_update.htm&language=en_US&release=236&type=5).
+
+`GUEST-002` uses that split. Read on an object outside `sensitive_objects` is
+not a finding. Create on such an object is not a finding. Read or Create on a
+sensitive object (Account, Contact, Lead, Case, Opportunity, User, and the
+rest of the default list) is medium. Edit or Delete is high. View All Records
+or Modify All Records is critical. `SHARE-004` flags a guest sharing rule with
+no criteria as critical, because it shares every record. A criteria-based Read
+rule on a sensitive object is medium. A criteria-based Read rule on any other
+object is not a finding. `GUEST-005` still fails `without sharing` as critical
+and an `@AuraEnabled` or `@RemoteAction` method that declares neither
+`with sharing` nor `inherited sharing` as high.
+
+[AuraInspector](https://github.com/google/aura-inspector) is Mandiant's public
+scanner for this exposure. Its write-up,
+[Auditing Salesforce Aura for Data Exposure](https://cloud.google.com/blog/topics/threat-intelligence/auditing-salesforce-aura-data-exposure/),
+shows a guest Aura request listing every record of an object when sharing and
+object permissions allow it. The Aura methods are normal site traffic. The
+misconfiguration is the guest profile and the guest sharing rule. `sfsec` scores
+that configuration from the org. It does not call the Aura endpoint.
 
 ### Platform Health
 
@@ -387,6 +418,12 @@ The page is a review of the run:
 - Up and Down, or `j` and `k`, move between visible rows. Home and End jump.
   Slash focuses search. Escape clears it. The same detail is in each row's
   disclosure, so the page still reads with scripting off and when printed.
+- Security category scores and Platform Health cards show a number and a
+  letter. The number is that category's score, from 0 to 100. The letter is
+  the grade: A 90+, B 80+, C 70+, D 60+, F below 60. The same scale is on
+  the page, above each grid. Grades come from
+  [src/sfsec/engine/scoring.py](src/sfsec/engine/scoring.py). The formula is
+  in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 `scan` and `analyze` open this file after it is written. The address passed
 to the browser is a `file:` URI of that path. The access token is not in the

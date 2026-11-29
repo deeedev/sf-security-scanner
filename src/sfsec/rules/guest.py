@@ -13,6 +13,25 @@ from sfsec.engine.rule import RuleContext, RuleOutcome, build_finding, registere
 from sfsec.rules.support import done, failed, granted_names, one, permset_label, sensitive_names, skip
 
 _REFERENCE = ("https://help.salesforce.com/s/articleView?id=sf.networks_secure_guest_users.htm&type=5",)
+_GUEST_RECORD = (
+    "https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5",
+)
+_GUEST_PERMS = (
+    "https://help.salesforce.com/s/articleView?id=release-notes.rn_experiences_guest_user_license_update.htm"
+    "&language=en_US&release=236&type=5",
+)
+_GUEST_SHARE = ("https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5",)
+_SHARING_KEYWORD = (
+    "https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_classes_keywords_sharing.htm",
+)
+_AURA_NOTE = (
+    "Mandiant's public AuraInspector audits that guest context from outside the org. "
+    "The Aura endpoint returns records the guest profile and guest sharing rules already allow, "
+    "and it can list every record when that access is unbounded. The repository is "
+    "https://github.com/google/aura-inspector and the write-up is "
+    "https://cloud.google.com/blog/topics/threat-intelligence/auditing-salesforce-aura-data-exposure/. "
+    "This check does not call the endpoint."
+)
 _PII = re.compile(r"(?i)(email|phone|mobilephone|birthdate|ssn|socialsecurity|passport|taxid|nationalid)(__c)?$")
 _LOOKUP = re.compile(r"(?i)viewall.*(lookup|foreignkey|recordname)")
 _DANGEROUS = {
@@ -76,28 +95,36 @@ def check_guest_inventory(ctx: RuleContext) -> RuleOutcome:
 
 @rule(
     id="GUEST-002",
-    title="Guest users can access objects",
+    title="Guest object access is broader than least privilege",
     category="Guest Access",
-    severity=Severity.CRITICAL,
+    severity=Severity.HIGH,
     requires=("object_permissions", "permission_sets", "users", "permission_set_assignments"),
     description=(
-        "One finding per guest permission set and object. View All or Modify All "
-        "on any object is critical, create/edit/delete on any object is critical, "
-        "and read on a sensitive object is high. A guest profile counts when any "
-        "active guest user or any active site or network exists. Any other permission "
-        "set counts only when an active guest user holds it."
+        "One finding per guest permission set and object. Read on an object that is not "
+        "in sensitive_objects is expected for a public site and is not a finding. Create "
+        "on an object that is not sensitive is the allowed public-form permission and is "
+        "not a finding. Read or create on a sensitive object is medium. Edit or delete "
+        "is high. View All Records or Modify All Records is critical. Salesforce allows "
+        "guest users read and create only, and forbids view all, modify all, edit, and "
+        "delete. A guest profile counts when any active guest user or any active site or "
+        "network exists. Any other permission set counts only when an active guest user holds it. " + _AURA_NOTE
     ),
     risk=(
-        "Guest users are unauthenticated. Object permissions on that profile are "
-        "reachable by anyone who can open the Experience Cloud site."
+        "Guest users are unauthenticated and share one profile per site. View All or Modify All "
+        "ignores the private guest org-wide default, so a public Aura request can list every "
+        "record of that object. Edit and delete are outside the permissions Salesforce allows "
+        "on a guest user. Read or create on Account, Contact, or another sensitive object is "
+        "broader than a public page usually needs, but it still depends on a guest sharing rule "
+        "before a record is visible."
     ),
     remediation=(
         "Open Setup > Digital Experiences > All Sites, then Workspaces > Administration "
-        "> Members, and open the guest user profile. Remove object permissions so "
-        "guests have no create, edit, delete, view-all, or modify-all rights, and no "
-        "read on sensitive objects such as Account or Contact."
+        "> Members, and open the guest user profile. Remove View All, Modify All, Edit, and "
+        "Delete on every object. Keep Read, and Create where a public form needs it, only on "
+        "objects the site must show. Prefer no access on Account, Contact, Lead, Case, "
+        "Opportunity, and User unless a criteria-based guest sharing rule is also reviewed."
     ),
-    references=_REFERENCE,
+    references=(*_REFERENCE, *_GUEST_RECORD, *_GUEST_PERMS, *_GUEST_SHARE),
     tags=("guest", "sharing"),
 )
 def check_guest_objects(ctx: RuleContext) -> RuleOutcome:
@@ -220,19 +247,22 @@ def check_guest_powerful(ctx: RuleContext) -> RuleOutcome:
     description=(
         "Apex classes granted to a guest profile. without sharing is critical. "
         "An @AuraEnabled or @RemoteAction method without with sharing or inherited sharing is high. "
-        "A guest profile counts when any active guest user or any active site or network exists. "
-        "Any other set counts only when an active guest user holds it."
+        "A class that declares with sharing or inherited sharing is not a finding, including one "
+        "the site calls from a Lightning component. A guest profile counts when any active guest "
+        "user or any active site or network exists. Any other set counts only when an active guest "
+        "user holds it. " + _AURA_NOTE
     ),
     risk=(
-        "Guest-callable Apex runs for anyone who can open the site. without sharing ignores record security "
-        "inside that class."
+        "Guest-callable Apex runs for anyone who can open the site. without sharing ignores the "
+        "private guest org-wide default inside that class. Salesforce requires with sharing on an "
+        "@AuraEnabled method a guest can run."
     ),
     remediation=(
         "Open the guest profile's Enabled Apex Class Access and remove classes that are without sharing or that expose "
-        "Aura and Remote Action methods. "
+        "Aura and Remote Action methods without a sharing keyword. "
         "Declare the class with sharing in Setup > Custom Code > Apex Classes."
     ),
-    references=_REFERENCE,
+    references=(*_REFERENCE, *_SHARING_KEYWORD),
     tags=("guest", "apex"),
 )
 def check_guest_apex(ctx: RuleContext) -> RuleOutcome:
@@ -414,12 +444,20 @@ def check_guest_flows(ctx: RuleContext) -> RuleOutcome:
 
 
 def _object_severity(perm: dict[str, Any], sobject: str, sensitive: set[str]) -> Severity | None:
+    """Least-privilege read or create is not a critical finding.
+
+    View All and Modify All ignore guest sharing. Edit and delete are outside the
+    permissions Salesforce leaves on a guest user. Read or create on a sensitive
+    object is a review finding. Read, and create on any other object, is expected.
+    """
     if as_true(perm.get("PermissionsViewAllRecords")) or as_true(perm.get("PermissionsModifyAllRecords")):
         return Severity.CRITICAL
-    if any(as_true(perm.get(key)) for key in ("PermissionsCreate", "PermissionsEdit", "PermissionsDelete")):
-        return Severity.CRITICAL
-    if as_true(perm.get("PermissionsRead")) and sobject.lower() in sensitive:
+    if any(as_true(perm.get(key)) for key in ("PermissionsEdit", "PermissionsDelete")):
         return Severity.HIGH
+    if sobject.lower() in sensitive and (
+        as_true(perm.get("PermissionsRead")) or as_true(perm.get("PermissionsCreate"))
+    ):
+        return Severity.MEDIUM
     return None
 
 

@@ -487,6 +487,43 @@ def test_html_csp_matches_the_document_and_rejects_non_https_links() -> None:
     assert "\u2028" not in script
 
 
+_SCORE_LEGEND = (
+    '<p class="score-legend"><strong>0\u2013100</strong> is the category score. '
+    "The letter is the grade: <strong>A</strong> 90+, <strong>B</strong> 80+, "
+    "<strong>C</strong> 70+, <strong>D</strong> 60+, <strong>F</strong> below 60.</p>"
+)
+
+
+def _section(html: str, element_id: str) -> str:
+    start = html.index(f'id="{element_id}"')
+    end = html.find("<section", start)
+    return html[start:] if end == -1 else html[start:end]
+
+
+def test_html_score_cards_explain_the_number_and_the_grade() -> None:
+    html = report_to_html(sample_report())
+    categories = _section(html, "categories")
+    health = _section(html, "platform-health")
+    assert _SCORE_LEGEND in categories
+    assert _SCORE_LEGEND in health
+    assert categories.index("score-legend") < categories.index('class="cards"')
+    assert health.index("score-legend") < health.index('class="cards"')
+    practices = report_to_html(
+        analyze(
+            load_snapshot(ROOT / "fixtures" / "snapshots" / "insecure_org.json"),
+            now=WHEN,
+            generated_at=GENERATED,
+            modules=["practices"],
+        )
+    )
+    assert practices.count('class="score-legend"') == 1
+    assert _SCORE_LEGEND in _section(practices, "platform-health")
+    assert 'id="categories"' not in practices
+    empty = report_to_html(empty_report(sandbox=False))
+    assert _SCORE_LEGEND in _section(empty, "categories")
+    assert "No category scores." in empty
+
+
 def test_html_review_lists_gaps_severity_evidence_and_feedback() -> None:
     html = report_to_html(sample_report())
     assert 'id="review"' in html

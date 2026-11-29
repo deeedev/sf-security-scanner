@@ -11,6 +11,14 @@ Local HTML review.
 - `scan` and `analyze` open that file in the local browser. `--no-open` skips
   it. A missing browser prints a warning and does not change the exit code.
   `analyze` writes HTML by default, together with the console summary and JSON.
+- Security category scores and Platform Health cards include a legend. The
+  number is the category score (0–100). The letter is the grade: A 90+,
+  B 80+, C 70+, D 60+, F below 60.
+- Guest object access follows Salesforce guest-user least privilege. Read, and
+  Create on an object that is not sensitive, is not a finding. Read or Create
+  on a sensitive object is medium. Edit or Delete is high. View All or Modify
+  All is critical. A guest sharing rule with no criteria is critical. A
+  criteria-based Read rule on any other object is not.
 
 ## 0.3.0
 
