@@ -77,6 +77,10 @@ user. It grants that list, including Modify All Data because Health Check
 will not return without it, and Manage Multi-Factor Authentication in API
 (`ManageTwoFactor`). It does not grant `TwoFactorApi`. That permission
 requires MFA on API logins and does not make `TwoFactorMethodsInfo` visible.
+Salesforce will not save Author Apex, Customize Application, Modify All Data,
+or Manage Multi-Factor Authentication in API by themselves. The permission set
+also includes the dependencies those four require. The scanner still only
+sends read requests.
 
 ```bash
 sf project deploy start -d scanner-permset --target-org X
