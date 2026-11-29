@@ -2,7 +2,7 @@
 <SecuritySettings xmlns="http://soap.sforce.com/2006/04/metadata">
     <networkAccess>
         <ipRanges>
-            <description>SFSEC vuln entire IPv4 space</description>
+            <description>SFSEC vuln range above the high threshold</description>
             <end>0.1.0.0</end>
             <start>0.0.0.0</start>
         </ipRanges>

@@ -438,8 +438,13 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - Session and password rules marked `fallback_for="HC"` stay
   `NOT_EVALUATED` when Health Check risks are collected. The scratch admin
   has Modify All Data, so those weaknesses are expected on HC-002 or HC-003
-  when Salesforce classifies them, and on SESS-005, SESS-006, and SESS-008,
-  which are not fallbacks.
+  when Salesforce classifies them. SESS-005 and SESS-008 are not fallbacks
+  and still run. SESS-006 also runs; on this org it passes because the
+  platform keeps CSRF-on-GET and CSRF-on-POST enabled.
+- The seeded IP range label says the range is above the high threshold.
+  It does not claim the whole IPv4 space. The CSP site label says it is a
+  cleartext trusted site. `https://*.com` and a script-src wildcard were
+  rejected by the platform.
 
 ## Review fixes — default fail threshold
 
