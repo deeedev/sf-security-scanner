@@ -487,6 +487,27 @@ def test_html_csp_matches_the_document_and_rejects_non_https_links() -> None:
     assert "\u2028" not in script
 
 
+def test_html_review_lists_gaps_severity_evidence_and_feedback() -> None:
+    html = report_to_html(sample_report())
+    assert 'id="review"' in html
+    assert 'id="review-detail"' in html
+    assert 'id="review-views"' in html
+    assert "<h3>Feedback</h3>" in html
+    assert "<h3>Evidence</h3>" in html
+    assert "<h3>Severity</h3>" in html
+    assert "No feedback." in html
+    assert 'data-status="NOT_EVALUATED"' in html
+    assert 'data-status="ERROR"' in html
+    assert "dataset missing from snapshot" in html
+    assert "No org evidence was collected because this check did not run." in html
+    assert "Datasets: health_check." in html
+    assert "ValueError: boom" in html
+    assert "The check raised an error and did not produce a finding." in html
+    assert "connect-src 'none'" in html
+    assert "ArrowDown" in _html_script(html)
+    assert html.index("PRIV-001") < html.index("USER-001") < html.index("CODE-099") < html.index("HC-001")
+
+
 def test_sarif_encodes_spaces_and_adds_no_token_fields() -> None:
     uri = artifact_uri(AffectedItem(type="ApexClass", id="01p", name="has space", detail=None))
     assert uri is not None and "has%20space.cls" in uri

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+import webbrowser
 from collections.abc import Callable, Mapping
 from functools import wraps
 from pathlib import Path
@@ -157,6 +158,13 @@ def version_command() -> None:
     help="Directory. Default: ./sfsec-report-<orgid>-<timestamp>.",
 )
 @click.option("--format", "formats", default="console,json,html", show_default=True)
+@click.option(
+    "--open/--no-open",
+    "open_report",
+    default=True,
+    show_default=True,
+    help="Open the HTML report in the local browser when that file is written.",
+)
 @click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--fail-on", type=click.Choice(_FAIL_ON), help=_FAIL_ON_HELP)
 @click.option(
@@ -197,6 +205,7 @@ def scan_command(
     access_token_stdin: bool,
     out_path: str | None,
     formats: str,
+    open_report: bool,
     config_path: str | None,
     fail_on: str | None,
     fail_on_practices: str | None,
@@ -274,6 +283,7 @@ def scan_command(
         fail_on_new=fail_on_new,
         strict=strict,
         snapshot=snapshot,
+        open_report=open_report,
     )
 
 
@@ -330,7 +340,14 @@ def collect_command(ctx: click.Context, /, **options: Any) -> None:
 @_verbosity
 @click.argument("snapshot", type=click.Path(exists=True, dir_okay=False))
 @click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False))
-@click.option("--format", "formats", default="console,json", show_default=True)
+@click.option("--format", "formats", default="console,json,html", show_default=True)
+@click.option(
+    "--open/--no-open",
+    "open_report",
+    default=True,
+    show_default=True,
+    help="Open the HTML report in the local browser when that file is written.",
+)
 @click.option("--out", "out_path", type=click.Path(), default=None)
 @click.option("--baseline", type=click.Path(exists=True, dir_okay=False))
 @click.option("--fail-on", type=click.Choice(_FAIL_ON), help=_FAIL_ON_HELP)
@@ -388,6 +405,7 @@ def analyze_command(ctx: click.Context, /, **options: Any) -> None:
         strict=False,
         snapshot=None,
         overwrite=bool(options["overwrite"]),
+        open_report=bool(options["open_report"]),
     )
 
 
@@ -593,8 +611,10 @@ def _emit(
     strict: bool = False,
     snapshot: Snapshot | None = None,
     overwrite: bool = False,
+    open_report: bool = True,
 ) -> None:
     written = _write_reports(report, formats, out_path, directory=directory, overwrite=overwrite)
+    _maybe_open_html(written, open_report=open_report)
     if "console" in formats:
         render_console(report, quiet=bool(ctx.obj["quiet"]), paths=written)
     elif written and not ctx.obj["quiet"]:
@@ -628,6 +648,29 @@ def _write_reports(
         write_private_text(path, _RENDERERS[fmt](report))
         written.append(str(path))
     return written
+
+
+def open_html_report(path: Path) -> bool:
+    """Open a report file in the local browser. False when no browser can take it.
+
+    The address is a ``file:`` URI for the HTML that was just written. The access
+    token is not part of that file or of the URI.
+    """
+    try:
+        opened = webbrowser.open(Path(path).resolve().as_uri(), new=2)
+    except (OSError, webbrowser.Error):
+        return False
+    return bool(opened)
+
+
+def _maybe_open_html(written: list[str], *, open_report: bool) -> None:
+    if not open_report:
+        return
+    html_path = next((Path(item) for item in written if Path(item).suffix.lower() in {".html", ".htm"}), None)
+    if html_path is None:
+        return
+    if not open_html_report(html_path):
+        click.echo(f"warning: could not open {html_path}", err=True)
 
 
 def _destinations(

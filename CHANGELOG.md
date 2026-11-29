@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1
+
+Local HTML review.
+
+- The HTML report is a self-contained review page. Each row is a finding, a
+  coverage gap, or a rule error, with severity, evidence, and the rule's
+  remediation as feedback. Filters, view buttons, and arrow keys stay inside
+  the file. Nothing is loaded from the network.
+- `scan` and `analyze` open that file in the local browser. `--no-open` skips
+  it. A missing browser prints a warning and does not change the exit code.
+  `analyze` writes HTML by default, together with the console summary and JSON.
+
 ## 0.3.0
 
 Platform Health, a second module beside the security catalogue.

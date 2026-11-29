@@ -1099,3 +1099,26 @@ text strip email addresses as well as session ids and bearer tokens.
   modules ran, the top-level fields stay the security module and the quiet
   line stays `score=` plus `health=`. Exit codes are unchanged: `--fail-on`
   still ignores practices findings.
+
+## Local HTML review
+
+- The HTML report stays one file derived from the report model. CSS and one
+  review script are inline. Both are hashed into the content-security policy.
+  There is no second script element, no `unsafe-inline`, and `connect-src`
+  stays `'none'`. The page does not fetch anything.
+- The review list is every unsuppressed `FAIL` finding, then suppressed
+  findings, then `ERROR` results, then `NOT_EVALUATED` rules. A gap or error
+  row uses the catalogue title, severity, remediation, and https references
+  when that rule id is registered. The result reason is the gap. A check that
+  did not run has no org evidence; the page says so and names the datasets
+  the rule requires. An unknown rule id is shown as the id, severity `info`,
+  and no feedback.
+- The remediation string is the feedback for that row. An empty remediation
+  renders "No feedback."
+- `scan` and `analyze` open the written HTML file with `webbrowser` and a
+  `file:` URI unless `--no-open` is set. The access token is not in the file
+  and not in the URI. If the browser cannot be opened, the command prints a
+  warning on stderr and keeps the exit code it would have used anyway.
+- `analyze` writes HTML by default, with the console summary and JSON. Passing
+  `--format` without `html` still writes only the named formats and does not
+  open a browser. JSON remains the canonical model.
