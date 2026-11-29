@@ -359,3 +359,17 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   baseline. It prints the fingerprint diff and exits 0. It does not apply
   `--fail-on`. `--debug` and `--quiet` stay on the top-level group, so they
   apply to `scan`.
+
+## Phase 3 — docs and CI
+
+- `docs/PERMISSIONS.md` is `render_permissions_markdown()`. The intro is
+  hand-written in `collect/permissions_doc.py`. The dataset table is sorted
+  by name from the registry. A test compares the committed file to that
+  function.
+- CI tests Python 3.10 through 3.13, then builds a wheel and runs
+  `sfsec analyze` for JSON and SARIF. The SARIF upload runs only on a push
+  to `main`, with `continue-on-error: true`, so a repository that has not
+  enabled code scanning does not fail the build. That job grants
+  `security-events: write` because the upload action requires it.
+- `scan` against a live org is not part of this phase. The wheel smoke uses
+  the insecure snapshot fixture.

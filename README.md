@@ -1,43 +1,136 @@
 # sfsec
 
-`sfsec` is a read-only command line scanner for Salesforce org security configuration.
-It collects a snapshot, then analyses that snapshot offline. Rules never call the network.
-The HTTP client refuses every write: only `GET`, plus SOAP metadata `listMetadata`,
-`readMetadata`, and `describeMetadata`, can leave the process.
+`sfsec` is a read-only scanner for Salesforce org security configuration.
+It collects a snapshot, then analyses that snapshot offline. Rules never call
+the network. The HTTP client refuses every write: only `GET`, plus SOAP
+metadata `listMetadata`, `readMetadata`, and `describeMetadata`, can leave the
+process.
+
+Reports are console, JSON, HTML, SARIF 2.1.0, CSV, and Markdown.
 
 ## Install
+
+```bash
+pipx install .
+```
+
+`pipx` puts the `sfsec` command on your path. For development, create a virtual
+environment and install the dev extra:
 
 ```bash
 python3.12 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ```
 
-Authentication uses the Salesforce CLI (`sf org display`) or an access token supplied
-outside shell history:
+## Quick start
+
+Authenticate with the Salesforce CLI, then scan that org by alias. Pass
+`--target-org` on every command. `sfsec` does not change the CLI's default org.
 
 ```bash
-sfsec collect --target-org my-org --out snapshot.json
-sfsec analyze snapshot.json --fail-on high
+sf org login web --alias my-org
 sfsec doctor --target-org my-org
-sfsec rules list
+sfsec scan --target-org my-org --fail-on high
 ```
 
-Token auth (no `--access-token` flag):
+`doctor` checks connectivity, the API version, limits, and whether each
+dataset can be described. It does not query rows. `scan` writes a directory
+`./sfsec-report-<orgid>-<timestamp>/` containing `snapshot.json`, `report.json`,
+`report.html`, and the console summary. Add formats with
+`--format json,html,sarif,csv,md,console`.
+
+Token auth, when the Salesforce CLI is not available. The token is an
+environment variable or stdin. There is no `--access-token` flag, so it does
+not land in shell history.
 
 ```bash
 export SFSEC_ACCESS_TOKEN="..."
-sfsec collect --instance-url https://example.my.salesforce.com --out snapshot.json
+sfsec scan --instance-url https://example.my.salesforce.com --fail-on high
 ```
 
-Or `sfsec collect --instance-url URL --access-token-stdin` and pipe the token on stdin.
+Or `sfsec scan --instance-url URL --access-token-stdin` and pipe the token.
 
-## This tree
+To analyse a snapshot you already have, without contacting an org:
 
-Phase 1 ships collection, the rule engine, console and JSON reports, and the seed rules
-HC-001, PRIV-001, USER-001, NET-003, SESS-006, GUEST-002, CODE-001, CODE-004, INTEG-006,
-and DATA-001. HTML, SARIF, CSV, and Markdown reports are later phases.
+```bash
+sfsec analyze snapshot.json --format json,html,sarif,csv,md --out ./sfsec-out
+sfsec diff previous.json current.json
+```
 
-Snapshots and reports are written with mode `0600`. Pass `--redact-pii` before sharing a
-snapshot. Access tokens are scrubbed from exceptions and logs.
+## Permissions
 
-See `docs/PLAN.md` for the full specification and `sfsec.example.yaml` for configuration.
+Minimum access is **API Enabled** and **View Setup and Configuration**.
+Full coverage also needs **Modify All Data** (Health Check), **Manage MFA in
+API**, **View All Users**, and **Author Apex** or **View All Data** for code
+and document bodies, as applicable. Datasets the user cannot read become
+`NOT_EVALUATED`. The scan still finishes.
+
+The full list, generated from the collectors, is
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md).
+
+## CI
+
+Exit 0 when every unsuppressed finding is below `--fail-on`. The default
+threshold is `high`. Pass `--config sfsec.yaml` to change it. Exit 1 when a
+finding is at or above the threshold. `--fail-on-new` fails only findings
+that are new versus `--baseline`. Exit 2 is usage, auth, or a bad snapshot
+or report. Exit 3 is `collect --strict` when a dataset ended in error.
+
+Pipe `SFDX_AUTH_URL` into the Salesforce CLI, then scan. The example uploads
+nothing by itself. The workflow in this repo uploads SARIF only on a push to
+`main`.
+
+```yaml
+- name: Authenticate
+  env:
+    SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+  run: echo "$SFDX_AUTH_URL" | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
+- name: Scan
+  run: sfsec scan --target-org ci-org --fail-on high --format sarif --out sfsec-report
+```
+
+The SARIF file is `sfsec-report/report.sarif`. Code findings carry
+`force-app/main/default/...` paths and line numbers so GitHub code scanning
+can annotate an SFDX repository.
+
+## Configuration
+
+Copy `sfsec.example.yaml` to `sfsec.yaml` and pass `--config sfsec.yaml`.
+Every key is optional. Unknown keys are an error.
+
+- `fail_on` — `critical`, `high`, `medium`, `low`, or `info`.
+- `rules.disable` — rule ids that become `NOT_EVALUATED`.
+- `rules.severity_overrides` — replace a rule's severity.
+- `thresholds` — limits such as `max_modify_all_data_users`, `inactive_days`,
+  `min_password_length`, and `sensitive_objects`.
+- `suppressions` — `rule`, optional `entity`, `reason`, and `expires`.
+  An expired suppression is ignored and reported as a warning. Suppressed
+  findings do not change the score and do not fail CI.
+
+## Rules
+
+The catalogue is [docs/RULES.md](docs/RULES.md), generated by
+`sfsec rules list --format md`. `sfsec rules show PRIV-001` prints one rule.
+
+## Read-only guarantee
+
+The client raises before sending anything other than `GET`, or a SOAP POST
+that is not `listMetadata`, `readMetadata`, or `describeMetadata` on
+`/services/Soap/m/<version>`. Redirects are not followed. Access tokens are
+scrubbed from exceptions and logs. Snapshots and reports are written mode
+`0600`.
+
+## Limitations
+
+- Code findings are heuristic. A safe pattern in a comment is ignored. A
+  method that enforces user mode anywhere in that method is treated as
+  enforcing it for the whole method.
+- Managed-package source is not scanned. Queries keep the org's own namespace
+  and unpackaged code.
+- Guest checks read configuration. They do not open a site or log in as the
+  guest user.
+- Health Check fallbacks for session and password settings do not run when
+  Health Check risks were collected. The native Health Check rules cover those
+  settings instead.
+- This build has not been validated against a live scratch org. That is a
+  later phase.
