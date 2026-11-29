@@ -23,6 +23,38 @@ User Hygiene 89. Password Policy stays 100 because every password rule was
 Reports written and left untracked: `report.json`, `report.html`, `report.sarif`,
 `report.csv`, `report.md`, `snapshot.json`.
 
+## Re-scan with 0.2.0
+
+A wheel of 0.2.0 was installed, not editable, into a fresh virtualenv under
+`/tmp`. `sfsec version` printed `sfsec 0.2.0`. The HTML template next to the
+installed `html_report` module is 14126 bytes.
+
+`sfsec doctor --target-org sfsec-scratch` exits 0. API version is still 62.0.
+The scanning user still has Modify All Data, View Setup, and Manage MFA in API.
+Doctor still reports `networks`, `encryption_secrets`, and `mfa_methods` as
+`NOT_FOUND`, and `security_settings` as absent from `describeMetadata`.
+`connected_apps_metadata` is available to doctor, which only describes the type.
+
+`sfsec scan --target-org sfsec-scratch --out /tmp/sfsec-hardening --format console,json,html,sarif,csv,md`
+exits 1. Score 69, grade D, coverage 0.8947. Findings: critical 0, high 33,
+medium 41, low 3, info 6. Rules: FAIL 35, PASS 33, NOT_EVALUATED 23, ERROR 0.
+Category scores match the list above. The seeded rule statuses in the tables
+above are unchanged.
+
+`connected_apps_metadata` is still `error` with `UNKNOWN_EXCEPTION`. The dataset
+now also records the failed metadata name `CPQIntegration`. INTEG-004 and
+INTEG-005 stay `NOT_EVALUATED`. `networks`, `mfa_methods`, and
+`encryption_secrets` stay `unavailable` / `NOT_FOUND`. Those rules stay
+`NOT_EVALUATED`, and the reason now names the missing product or permission
+(Experience Cloud, Manage Multi-Factor Authentication in API, Shield Platform
+Encryption). No rule status is `ERROR`.
+
+The snapshot stores the seeded key prefix masked (`AKIA***`) and two
+`secret_matches` entries. The report directory is mode `0700` and each report
+file is mode `0600`. SARIF is 2.1.0. The HTML report is 261040 bytes, includes
+the hash Content-Security-Policy, and includes the filter script. CSV and
+Markdown were written as well. The default org was not changed.
+
 ## Seeded weaknesses
 
 | Seed | Rule | Status | Findings | Note |
