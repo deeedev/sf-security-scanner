@@ -378,6 +378,49 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - `scan` against a live org is not part of this phase. The wheel smoke uses
   the insecure snapshot fixture.
 
+## Phase 4 — scratch org project
+
+- `testorg/` is an SFDX project. `scripts/seed.sh` talks only to Dev Hub alias
+  `DeveloperSF` and scratch alias `sfsec-scratch`. It never runs
+  `sf config set` and never passes `--set-default`. Every `sf` and `sfsec`
+  command in the script passes `--target-org sfsec-scratch` or
+  `--target-dev-hub DeveloperSF`.
+- Org creation tries three definition files, in order: features `Communities`
+  and `Sites` plus weak security and sharing settings; the same settings
+  without features; edition and org name only. The weak settings are also in
+  `settings/Security.settings-meta.xml` so a minimal org can still be seeded
+  at deploy time. There is no `adminEmail`.
+- If creation reports that alias `sfsec-scratch` is already taken, the script
+  deletes that alias only (`sf org delete scratch --target-org sfsec-scratch`)
+  and retries the same definition. No other alias is deleted. An org that
+  `sf org display` can already open is reused.
+- The connected-app metadata type requires `contactEmail`. The committed value
+  is `sfsec-vuln@example.invalid`, a non-routable placeholder, not a person
+  and not an org user. No consumer secret is in the file.
+- LWC bundle directories must start with a lowercase letter and cannot use
+  the `SFSEC_Vuln_*` token. The bundle is `sfsecVulnPanel`. The label is
+  `SFSEC Vuln Panel`. Apex, Visualforce, the permission set, the remote site,
+  the CSP site, the CORS origin, the connected app, and the custom object
+  use the `SFSEC_Vuln_` prefix.
+- Extra users are created by `sf org create user`, which generates the
+  username. The script assigns `SFSEC_Vuln_Superuser` by the local alias and
+  does not print the username. It stops when a create fails, which is the
+  licence limit on a Developer scratch org. Two extra users plus the admin
+  is three Modify All Data users, which does not exceed the PRIV-001 default
+  of 3 (the rule fires only above the threshold). PRIV-003 and PRIV-005 still
+  see the permission set.
+- Experience Cloud is best effort, capped at 180 seconds, and a failure does
+  not fail the seed. Guest profile Read on Account is skipped when the site
+  is not created.
+- `sfsec scan` exit 1 is a successful seed when findings are at or above
+  `high`. Exit 2 or 3 fails the script. Reports go to `reports/scratch`,
+  which is gitignored.
+- Session and password rules marked `fallback_for="HC"` stay
+  `NOT_EVALUATED` when Health Check risks are collected. The scratch admin
+  has Modify All Data, so those weaknesses are expected on HC-002 or HC-003
+  when Salesforce classifies them, and on SESS-005, SESS-006, and SESS-008,
+  which are not fallbacks.
+
 ## Review fixes — default fail threshold
 
 - When `scan` and `analyze` are given neither `--fail-on` nor a config

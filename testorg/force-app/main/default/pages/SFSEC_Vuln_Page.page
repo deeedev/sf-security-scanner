@@ -1,0 +1,6 @@
+<apex:page standardController="Account" action="{!edit}">
+  <apex:outputText escape="false" value="{!Account.Name}" />
+  <script>
+    var raw = '{!Account.Name}';
+  </script>
+</apex:page>

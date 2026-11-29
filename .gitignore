@@ -12,6 +12,8 @@ build/
 reports/
 sfsec-report-*/
 *.snapshot.json
+.sf/
+.sfdx/
 testorg/.sf/
 testorg/.sfdx/
 .DS_Store

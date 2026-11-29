@@ -1,0 +1,49 @@
+{
+  "orgName": "sfsec scratch",
+  "edition": "Developer",
+  "features": ["Communities", "Sites"],
+  "settings": {
+    "sharingSettings": {
+      "enableExternalSharingModel": true
+    },
+    "securitySettings": {
+      "passwordPolicies": {
+        "complexity": "NoRestriction",
+        "expiration": "Never",
+        "historyRestriction": "0",
+        "lockoutInterval": "FifteenMinutes",
+        "maxLoginAttempts": "NoLimit",
+        "minimumPasswordLength": "5",
+        "obscureSecretAnswer": false,
+        "questionRestriction": "None"
+      },
+      "sessionSettings": {
+        "sessionTimeout": "TwentyFourHours",
+        "lockSessionsToIp": false,
+        "lockSessionsToDomain": false,
+        "forceLogoutOnSessionTimeout": false,
+        "enableClickjackNonsetupSFDC": false,
+        "enableClickjackNonsetupUser": false,
+        "enableClickjackNonsetupUserHeaderless": false,
+        "enableClickjackSetup": false,
+        "enableCSRFOnGet": false,
+        "enableCSRFOnPost": false,
+        "requireHttpOnly": false,
+        "enableXssProtection": false,
+        "enableContentSniffingProtection": false,
+        "enableCacheAndAutocomplete": true,
+        "identityConfirmationOnEmailChange": false,
+        "enforceIpRangesEveryRequest": false,
+        "requireHttps": false,
+        "forceRelogin": false
+      },
+      "networkAccess": {
+        "ipRanges": {
+          "description": "SFSEC vuln entire IPv4 space",
+          "start": "0.0.0.0",
+          "end": "255.255.255.255"
+        }
+      }
+    }
+  }
+}
