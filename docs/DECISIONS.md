@@ -1087,6 +1087,10 @@ text strip email addresses as well as session ids and bearer tokens.
   connector is not inside the loop. A DML element on the iteration path still
   counts when that element has its own fault connector. A missing or
   non-string connector target is skipped.
+- BPA-013's class-coverage reference is the ApexCodeCoverageAggregate
+  Tooling object page. A citation counts only when that exact URL ends in
+  the research note, so the Tooling API index, which is a prefix of the
+  object pages, does not satisfy the check.
 - The top-level `score` and `summary` are null when no security rule ran.
   A practices-only scan used to publish 100, which read as a perfect
   security grade. `modules.practices` still holds the Platform Health score.

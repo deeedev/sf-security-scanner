@@ -36,10 +36,7 @@ OBJECT_LIMITS = (
 SKEW_OWNER = "https://developer.salesforce.com/docs/atlas.en-us.draes.meta/draes/draes_group_membership_data_skew.htm"
 SKEW_PARENT = "https://developer.salesforce.com/docs/atlas.en-us.draes.meta/draes/draes_object_relationships_parent_child_data_skew.htm"
 ORG_COVERAGE = "https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_apexorgwidecoverage.htm"
-CLASS_COVERAGE = (
-    "https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/"
-    "tooling_api_objects_apexcodecoverageaggregate.htm"
-)
+CLASS_COVERAGE = "https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_apexcodecoverageaggregate.htm"
 ASYNC_JOB = "https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_asyncapexjob.htm"
 PERMSETS = "https://help.salesforce.com/s/articleView?id=sf.perm_sets_best_practices.htm&language=en_US&type=5"
 PROFILES = "https://help.salesforce.com/s/articleView?id=platform.admin_userprofiles.htm&language=en_US&type=5"
