@@ -661,3 +661,23 @@ These override the phase 1 note that SOAP uses `xml.etree` only.
 - One failed `readMetadata` chunk records the full names and keeps the records
   from the chunks that succeeded. The dataset is `error` only when every chunk
   failed.
+
+## Phase 6 — report escaping
+
+- Console lines go through Rich, so org-controlled text is stripped of ANSI and
+  C0 controls and then passed through `rich.markup.escape`. The diff command
+  prints with `click.echo`, which does not parse markup, so those titles are
+  stripped of controls and otherwise left as literal text.
+- Markdown escapes the characters that start a link, image, HTML tag, heading,
+  or table cell. Periods, hyphens, and plus signs are left alone so versions
+  and sentences stay readable. `@` is followed by U+2060 because a backslash
+  does not stop a GitHub mention. Newlines are flattened.
+- CSV formula guarding covers `= + - @`, the full-width forms of those
+  characters, a full-width space before them, and a cell that starts with tab,
+  CR, or LF.
+- The HTML report hashes the static stylesheet and the static filter script.
+  `img-src` is `data:`. There is no `unsafe-inline` and no external resource.
+  Reference links are rendered only for `https` URLs that have a host and no
+  username or password. A URL with embedded credentials is omitted. The only
+  script element is the static filter; `script_json` is the escape to use if a
+  later change embeds JSON in that script (`<`, `&`, `>`, U+2028, U+2029).

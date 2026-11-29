@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sfsec.engine.models import SEVERITY_SORT, AffectedItem, Finding, Report, Severity, Status
+from sfsec.textsafe import markdown_text
 
 _SEVERITY_ORDER = (
     Severity.CRITICAL.value,
@@ -187,10 +188,8 @@ def _diff(report: Report) -> list[str]:
 
 
 def _cell(value: object) -> str:
-    return _inline(value).replace("|", "\\|")
+    return markdown_text(value)
 
 
 def _inline(value: object) -> str:
-    if value is None:
-        return ""
-    return str(value).replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ").strip()
+    return markdown_text(value)

@@ -9,11 +9,11 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | id | severity | location | verdict |
 | --- | --- | --- | --- |
 | SEC-01 | high | `src/sfsec/client/metadata_soap.py` | fixed (`defusedxml`, DOCTYPE/ENTITY reject, 8 MiB cap; `tests/test_client.py`) |
-| SEC-02 | high | `src/sfsec/report/console.py:35` | confirmed |
-| SEC-03 | medium | `src/sfsec/report/templates/report.html.j2:7` | confirmed |
-| SEC-04 | medium | `src/sfsec/report/markdown_report.py:193` | confirmed |
-| SEC-05 | medium | `src/sfsec/report/csv_report.py:52` | confirmed |
-| SEC-06 | low | `src/sfsec/report/sarif_report.py:252` | already handled |
+| SEC-02 | high | `src/sfsec/report/console.py` | fixed (`terminal_text`; `tests/test_reports.py::test_console_escapes_markup_and_strips_ansi`) |
+| SEC-03 | medium | `src/sfsec/report/templates/report.html.j2` | fixed (style and script sha256, `img-src data:`, https links without userinfo; `tests/test_reports.py`) |
+| SEC-04 | medium | `src/sfsec/report/markdown_report.py` | fixed (`markdown_text`; `tests/test_reports.py`) |
+| SEC-05 | medium | `src/sfsec/report/csv_report.py` | fixed (full-width formula characters and leading tab/CR/LF; `tests/test_reports.py`) |
+| SEC-06 | low | `src/sfsec/report/sarif_report.py` | already handled; regression test locks percent-encoding and the absence of token fields |
 | SEC-07 | high | `src/sfsec/auth.py` | fixed (target-org checks, `shutil.which`, warnings-before-JSON; `tests/test_auth.py`) |
 | SEC-08 | high | `src/sfsec/logging.py` | fixed (`show_locals=False`, exception scrub; `tests/test_output_safety.py`). Report-format leak coverage stays with the report fixes. |
 | SEC-09 | high | `src/sfsec/rules/code.py:194` | confirmed |

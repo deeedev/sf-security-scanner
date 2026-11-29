@@ -6,6 +6,7 @@ import csv
 import io
 
 from sfsec.engine.models import AffectedItem, Finding, Report
+from sfsec.textsafe import guard_formula
 
 COLUMNS = (
     "rule_id",
@@ -19,9 +20,6 @@ COLUMNS = (
     "detail",
     "remediation",
 )
-
-# Excel treats a cell as a formula when the first non-whitespace character is one of these.
-_FORMULA = frozenset("=+-@")
 
 
 def report_to_csv(report: Report) -> str:
@@ -50,14 +48,12 @@ def report_to_csv(report: Report) -> str:
 
 
 def guard_cell(value: object) -> str:
-    """Prefix a quote when the cell would be a spreadsheet formula."""
-    if value is None:
-        return ""
-    text = str(value)
-    stripped = text.lstrip(" \t\r\n")
-    if stripped and stripped[0] in _FORMULA:
-        return "'" + text
-    return text
+    """Prefix a quote when the cell would be a spreadsheet formula.
+
+    Leading tab, CR, and LF are guarded, as are the full-width forms of
+    ``= + - @`` and a full-width space in front of them.
+    """
+    return guard_formula(value)
 
 
 def _findings(report: Report) -> list[Finding]:

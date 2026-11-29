@@ -17,11 +17,12 @@ from sfsec.engine.runner import analyze
 from sfsec.report.console import render_console
 from sfsec.report.csv_report import guard_cell, report_to_csv
 from sfsec.report.diff_report import diff_to_json, render_diff_console
-from sfsec.report.html_report import report_to_html
+from sfsec.report.html_report import FILTER_SCRIPT, report_to_html
 from sfsec.report.json_report import report_to_json
 from sfsec.report.markdown_report import report_to_markdown
 from sfsec.report.sarif_report import SECURITY_SEVERITY, artifact_uri, report_to_sarif
 from sfsec.snapshot import load_snapshot
+from sfsec.textsafe import script_json
 from tests.report_samples import empty_report, sample_report
 from tests.rules.harness import GENERATED, WHEN
 
@@ -53,13 +54,14 @@ def test_json_and_markdown_match_golden_files() -> None:
 
 def test_markdown_empty_states_and_editions() -> None:
     production = report_to_markdown(empty_report(sandbox=False))
-    assert "(production)" in production
+    assert "production" in production
+    assert "sandbox" not in production
     assert "No unsuppressed findings." in production
     assert "Rules:" not in production
     unknown = report_to_markdown(empty_report(sandbox=None))
     assert "| Edition | unknown edition |" in unknown
-    assert "(production)" not in unknown
-    assert "(sandbox)" not in unknown
+    assert "production" not in unknown
+    assert "sandbox" not in unknown
 
 
 def test_csv_guards_formula_injection_and_blank_rows() -> None:
@@ -374,6 +376,99 @@ def test_search_text_is_bounded() -> None:
     long = [value for value in values if "A" * 1000 in value]
     assert long
     assert all(len(value) <= 12000 for value in long)
+
+
+def test_console_escapes_markup_and_strips_ansi() -> None:
+    report = sample_report().model_copy(deep=True)
+    report.meta.org_name = "[red]x[/red]\x1b[2J"
+    report.warnings = ["[bold]boom[/bold]\x1b[31m"]
+    buffer = io.StringIO()
+    render_console(report, stream=buffer)
+    text = buffer.getvalue()
+    assert "[red]x[/red]" in text
+    assert "[bold]boom[/bold]" in text
+    assert "\x1b" not in text
+
+
+def test_csv_guards_fullwidth_formula_characters_and_leading_breaks() -> None:
+    assert guard_cell("\uff1dSUM(A1)") == "'\uff1dSUM(A1)"
+    assert guard_cell("\uff0b1") == "'\uff0b1"
+    assert guard_cell("\uff0d1") == "'\uff0d1"
+    assert guard_cell("\uff20SUM") == "'\uff20SUM"
+    assert guard_cell("\u3000=1") == "'\u3000=1"
+    assert guard_cell("\r=1") == "'\r=1"
+    assert guard_cell("\n=1") == "'\n=1"
+    assert guard_cell("\tplain") == "'\tplain"
+
+
+def test_markdown_escapes_links_images_html_mentions_and_tables() -> None:
+    report = sample_report().model_copy(deep=True)
+    payload = "[click](https://evil.example) ![img](x) <script> @octocat | next |"
+    report.meta.org_name = payload
+    report.results[0].findings[0].title = payload
+    text = report_to_markdown(report)
+    assert "[click](https://evil.example)" not in text
+    assert "![img](" not in text
+    assert "<script>" not in text
+    assert "@octocat" not in text
+    assert "@\u2060octocat" in text
+    assert "| next |" not in text
+
+
+def test_html_csp_matches_the_document_and_rejects_non_https_links() -> None:
+    escaped = script_json("</script><!--\u2028\u2029&")
+    assert "</" not in escaped
+    assert "<!--" not in escaped
+    assert "\u2028" not in escaped
+    assert "\u2029" not in escaped
+    assert "&" not in escaped
+    report = sample_report().model_copy(deep=True)
+    report.results[0].findings[0].title = "</script><!--\u2028"
+    report.results[0].findings[0].references = [
+        "https://help.salesforce.com/s/articleView",
+        "http://evil.example",
+        "javascript:alert(1)",
+        "https://user:secret@help.salesforce.com/x",
+    ]
+    html = report_to_html(report)
+    style = re.search(r"<style>(.*)</style>", html, re.DOTALL)
+    assert style is not None
+    style_digest = base64.b64encode(hashlib.sha256(style.group(1).encode("utf-8")).digest()).decode("ascii")
+    assert f"style-src 'sha256-{style_digest}'" in html
+    script = _html_script(html)
+    assert script == FILTER_SCRIPT
+    script_digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+    assert f"script-src 'sha256-{script_digest}'" in html
+    assert "unsafe-inline" not in html
+    assert "img-src data:" in html
+    assert "target=" not in html
+    assert 'href="http://' not in html
+    assert 'href="javascript:' not in html
+    assert "user:secret" not in html
+    assert "https://help.salesforce.com/s/articleView" in html
+    assert html.count("<script>") == 1
+    assert "\u2028" not in script
+
+
+def test_sarif_encodes_spaces_and_adds_no_token_fields() -> None:
+    uri = artifact_uri(AffectedItem(type="ApexClass", id="01p", name="has space", detail=None))
+    assert uri is not None and "has%20space.cls" in uri
+    blob = report_to_sarif(sample_report())
+    assert "access_token" not in blob
+    assert "Bearer " not in blob
+    assert ".." not in artifact_uri(AffectedItem(type="ApexClass", id="01p", name="../secret", detail=None))
+
+
+def test_diff_console_strips_ansi_from_titles() -> None:
+    item = DiffItem(
+        fingerprint="abcdef0123456789",
+        rule_id="NET-003",
+        title="[red]x[/red]\x1b[2J",
+        severity=Severity.HIGH,
+    )
+    text = render_diff_console(Diff(new=[item], resolved=[], unchanged_count=0))
+    assert "[red]x[/red]" in text
+    assert "\x1b" not in text
 
 
 def test_diff_item_row_uses_severity() -> None:

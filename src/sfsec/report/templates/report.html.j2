@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{ csp_hash }}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; img-src data:; font-src 'none'; object-src 'none'; style-src 'sha256-{{ style_hash }}'; script-src 'sha256-{{ csp_hash }}'">
 <title>sfsec report — {{ org_name }}</title>
 <style>
 :root {

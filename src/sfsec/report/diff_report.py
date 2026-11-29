@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from sfsec.engine.models import Diff, DiffItem
+from sfsec.textsafe import plain_text
 
 
 def diff_to_json(diff: Diff) -> str:
@@ -30,4 +31,5 @@ def render_diff_console(diff: Diff) -> str:
 
 
 def _row(item: DiffItem) -> str:
-    return f"  {item.severity.value:8} {item.rule_id:10} {item.fingerprint}  {item.title}"
+    title = plain_text(item.title)
+    return f"  {item.severity.value:8} {item.rule_id:10} {item.fingerprint}  {title}"

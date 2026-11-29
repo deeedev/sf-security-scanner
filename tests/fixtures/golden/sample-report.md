@@ -3,13 +3,13 @@
 | | |
 | --- | --- |
 | Org | Example Org |
-| Edition | Developer Edition (sandbox) |
-| Score | 49 (F) |
+| Edition | Developer Edition \(sandbox\) |
+| Score | 49 \(F\) |
 | Coverage | 50% |
 | Generated | 2026-11-28T12:00:00Z |
 | Collected | 2026-11-28T10:00:00Z |
 | API version | 62.0 |
-| Scanning user | ada@example.test |
+| Scanning user | ada@⁠example.test |
 | Profile | System \| Administrator |
 | Tool | sfsec 0.1.0 |
 
@@ -27,7 +27,7 @@ Rules: FAIL 6, PASS 0, NOT_EVALUATED 1, ERROR 1. Suppressed findings: 1.
 
 ## Critical
 
-### PRIV-001 — Too many | admins
+### PRIV-001 — Too many \| admins
 
 **Severity:** critical  
 **Status:** FAIL  
@@ -37,7 +37,7 @@ first line second line
 
 **Risk.** A stolen admin session can change the whole org.
 
-**Remediation.** Setup > Users > Permission Sets. Remove Modify All Data.
+**Remediation.** Setup \> Users \> Permission Sets. Remove Modify All Data.
 
 **Affected**
 
@@ -60,7 +60,7 @@ Leak: without sharing class exposes an entry point
 
 **Risk.** Callers inherit the class sharing mode.
 
-**Remediation.** Setup > Custom Code > Apex Classes. Declare the class with sharing.
+**Remediation.** Setup \> Custom Code \> Apex Classes. Declare the class with sharing.
 
 **Affected**
 
@@ -82,7 +82,7 @@ Unsafe calls http://plain.example.test
 
 **Risk.** Traffic can be read on the network.
 
-**Remediation.** Setup > Security > Remote Site Settings. Use https.
+**Remediation.** Setup \> Security \> Remote Site Settings. Use https.
 
 **Affected**
 
@@ -111,7 +111,7 @@ One connected app is installed.
 
 **Risk.** None beyond visibility.
 
-**Remediation.** Review Setup > Apps > Connected Apps.
+**Remediation.** Review Setup \> Apps \> Connected Apps.
 
 **Affected**
 
@@ -144,7 +144,7 @@ New: 1. Resolved: 1. Unchanged: 2.
 
 ### New
 
-- `1111111111111111` **critical** PRIV-001 — Too many | admins
+- `1111111111111111` **critical** PRIV-001 — Too many \| admins
 
 ### Resolved
 

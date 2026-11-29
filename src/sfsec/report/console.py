@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from sfsec.engine.models import SEVERITY_SORT, Finding, Report, Status
+from sfsec.textsafe import terminal_text
 
 _TOP = 15
 
@@ -33,12 +34,16 @@ def render_console(
     else:
         sandbox = "unknown"
     console.print(
-        f"sfsec {meta.tool_version}  {meta.org_name or '(unknown org)'} "
-        f"({meta.org_edition or 'unknown edition'}, {sandbox})"
+        terminal_text(
+            f"sfsec {meta.tool_version}  {meta.org_name or '(unknown org)'} "
+            f"({meta.org_edition or 'unknown edition'}, {sandbox})"
+        )
     )
     console.print(
-        f"user: {meta.scanning_user or '-'}  profile: {meta.scanning_profile or '-'}  "
-        f"api: {meta.api_version or '-'}  collected: {meta.collected_at or '-'}"
+        terminal_text(
+            f"user: {meta.scanning_user or '-'}  profile: {meta.scanning_profile or '-'}  "
+            f"api: {meta.api_version or '-'}  collected: {meta.collected_at or '-'}"
+        )
     )
     console.print(f"score: {report.score.overall} ({report.score.grade})  coverage: {report.score.coverage:.0%}")
     counts = report.summary.get("findings", {})
@@ -54,20 +59,25 @@ def render_console(
         table.add_column("Affected", justify="right")
         for finding in top:
             total = finding.evidence.get("total", len(finding.affected))
-            table.add_row(finding.severity.value, finding.rule_id, finding.summary, str(total))
+            table.add_row(
+                terminal_text(finding.severity.value),
+                terminal_text(finding.rule_id),
+                terminal_text(finding.summary),
+                str(total),
+            )
         console.print(table)
     skipped = [result for result in report.results if result.status == Status.NOT_EVALUATED]
     if skipped:
         console.print("Not evaluated:")
         for result in skipped:
-            console.print(f"  {result.rule_id}: {result.reason or 'not evaluated'}")
+            console.print(terminal_text(f"  {result.rule_id}: {result.reason or 'not evaluated'}"))
     errors = [result for result in report.results if result.status == Status.ERROR]
     if errors:
         console.print("Errors:")
         for result in errors:
-            console.print(f"  {result.rule_id}: {result.reason or 'error'}")
+            console.print(terminal_text(f"  {result.rule_id}: {result.reason or 'error'}"))
     for warning in report.warnings:
-        console.print(f"warning: {warning}")
+        console.print(terminal_text(f"warning: {warning}"))
     if report.diff is not None:
         console.print(
             f"diff: {len(report.diff.new)} new, {len(report.diff.resolved)} resolved, "

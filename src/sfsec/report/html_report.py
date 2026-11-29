@@ -9,6 +9,7 @@ import math
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, StrictUndefined, Template
 
@@ -83,6 +84,7 @@ def _context(report: Report) -> dict[str, Any]:
         sandbox = "unknown"
     return {
         "csp_hash": _csp_hash(FILTER_SCRIPT),
+        "style_hash": _csp_hash(_style_text()),
         "filter_script": FILTER_SCRIPT,
         "org_name": meta.org_name or "Unknown org",
         "org_id": meta.org_id or "-",
@@ -129,8 +131,12 @@ def _context(report: Report) -> dict[str, Any]:
 
 
 def _finding(finding: Finding) -> dict[str, Any]:
-    links = [reference for reference in finding.references if reference.startswith("https://")]
-    plain = [reference for reference in finding.references if reference not in links]
+    links = [reference for reference in finding.references if _https_reference(reference)]
+    plain = [
+        reference
+        for reference in finding.references
+        if reference not in links and urlsplit(reference).username is None and urlsplit(reference).password is None
+    ]
     affected = [
         {"type": item.type, "id": item.id, "name": item.name or "", "detail": item.detail or ""}
         for item in finding.affected
@@ -212,9 +218,28 @@ def _search(finding: Finding, affected: list[dict[str, str]]) -> str:
     return " ".join(text.split())[:12000]
 
 
+def _https_reference(reference: str) -> bool:
+    """True for an https URL with a host and no embedded credentials."""
+    parts = urlsplit(reference)
+    return parts.scheme == "https" and parts.username is None and parts.password is None and bool(parts.hostname)
+
+
 def _csp_hash(script: str) -> str:
     digest = hashlib.sha256(script.encode("utf-8")).digest()
     return base64.b64encode(digest).decode("ascii")
+
+
+def _style_text() -> str:
+    """The stylesheet exactly as it appears between the style tags.
+
+    The CSP hash is of these bytes. The block is static and has no template
+    expressions, so the rendered element matches.
+    """
+    path = Path(__file__).resolve().parent / "templates" / "report.html.j2"
+    text = path.read_text(encoding="utf-8")
+    start = text.index("<style>") + len("<style>")
+    end = text.index("</style>")
+    return text[start:end]
 
 
 @lru_cache(maxsize=1)
