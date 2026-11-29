@@ -67,6 +67,25 @@ def test_redact_covers_federation_ids_and_audit_display() -> None:
     assert "203.0.113.0/24" in audit.records[0]["Display"]
 
 
+def test_redact_scrubs_stored_query_text_and_reasons() -> None:
+    scanning = DatasetSnapshot(
+        status="ok",
+        source="rest",
+        query=f"SELECT Id, Username FROM User WHERE Username = '{ROOT_USERNAME}'",
+        records=[{"Id": "005USER00000001", "Username": ROOT_USERNAME}],
+    )
+    failed = DatasetSnapshot(
+        status="error",
+        source="rest",
+        reason=f"INSUFFICIENT_ACCESS for {ROOT_USERNAME}",
+    )
+    datasets = {"scanning_user": scanning, "mfa_methods": failed}
+    redact_datasets(datasets, "00DFAKEORG001")
+    blob = json.dumps({name: item.model_dump(mode="json") for name, item in datasets.items()})
+    assert ROOT_USERNAME not in blob
+    assert "[redacted" in (scanning.query or "")
+
+
 def test_redacted_snapshot_is_absent_from_every_report_format() -> None:
     snapshot, _org = _collect(FakeOrg(), redact_pii=True)
     blob = json.dumps(snapshot.model_dump(mode="json"))

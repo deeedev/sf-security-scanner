@@ -24,6 +24,12 @@ def redact_datasets(datasets: dict[str, DatasetSnapshot], org_id: str | None) ->
     _redact_login_ips(datasets.get("login_history"))
     _redact_security_ips(datasets.get("security_settings"))
     _redact_profile_ips(datasets.get("profiles_metadata"))
+    for dataset in datasets.values():
+        # Stored SOQL text and failure reasons can embed literals such as the scanning username.
+        if dataset.query:
+            dataset.query = _scrub_free_text(dataset.query, identities)
+        if dataset.reason:
+            dataset.reason = _scrub_free_text(dataset.reason, identities)
 
 
 def user_alias(org_id: str, user_id: str) -> str:
