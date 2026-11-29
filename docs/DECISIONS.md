@@ -681,3 +681,64 @@ These override the phase 1 note that SOAP uses `xml.etree` only.
   username or password. A URL with embedded credentials is omitted. The only
   script element is the static filter; `script_json` is the escape to use if a
   later change embeds JSON in that script (`<`, `&`, `>`, U+2028, U+2029).
+
+## Phase 6 — secrets in snapshots and analyzer bounds
+
+- At the end of collection, each source body is scanned with the CODE-004
+  patterns. Hits are stored on the record as `secret_matches`
+  (`pattern`, `line`, `masked`). The raw value is replaced in the body
+  with the same mask (first four characters, then `***`). The raw secret is
+  not stored. CODE-004 uses `secret_matches` when the key is present,
+  including an empty list. Fixtures collected before this change omit the key
+  and are still scanned. A body with no hits does not gain the key.
+- Analyzer regexes are linear (no nested overlapping quantifiers). A body
+  longer than 1,000,000 characters is not scanned. `clean_source` returns
+  an empty string and `find_secrets` returns no hits. That is a false
+  negative, including for secrets in that body: the body is stored unmasked
+  because it was not scanned. A 200 KB pathological input finishes in under
+  two seconds.
+- `@IsTest` and `testmethod` are detected on source with comments and
+  string contents blanked. Classes that match are excluded from CODE-002,
+  CODE-003, and CODE-009 only. Other CODE rules still see test classes.
+  A comment or a string that merely contains `@IsTest` does not exclude
+  the class.
+
+## Phase 6 — privacy and data minimisation
+
+Login history `SourceIp` is stored as an IPv4 `/24` or an IPv6 `/64` on every
+scan. No rule reads the host bits. Trusted IP ranges and profile login IP
+ranges stay exact unless `--redact-pii` is set, because NET and AUTH rules
+judge how wide those ranges are. Content distribution URLs stay host-only.
+
+`--redact-pii` replaces `Username`, `Email`, `Name`, and `FederationIdentifier`
+with `user-<sha256(org id + user id)[:10]>`. A non-empty federation id stays
+non-empty so an SSO user is still excluded from the interactive MFA rule.
+Audit `Display` and `DelegateUser` lose those identity strings, email
+addresses, and IPv4 addresses. `CreatedBy.Username` uses the same alias.
+The redacted snapshot is the only input to analysis, so the console, JSON,
+HTML, CSV, Markdown, and SARIF reports show the alias.
+
+Fields dropped because no rule reads them:
+
+| Dataset | Dropped |
+| --- | --- |
+| organization | `DefaultCalendarAccess`, `DefaultPricebookAccess`, `DefaultCampaignAccess`, `TrialExpirationDate` |
+| health_check | `CustomBaselineId` |
+| users | `LastPasswordChangeDate`, `UserRoleId`, `IsPortalEnabled` |
+| login_history | `AuthenticationServiceId`, `Platform` |
+| setup_audit_trail | `DelegateUser` |
+| sites | `Subdomain`, `UrlPathPrefix`, `SiteType`, `GuestUserId`, `MasterLabel` |
+| networks | `UrlPathPrefix`, `SelfRegProfileId`, `OptionsAllowMembersToFlag`, `OptionsShowAllNetworkSettings` |
+
+Kept, and the rules that read them:
+
+- users: `Id`, `Username`, `Name`, `Email`, `IsActive`, `UserType`, `ProfileId`, `LastLoginDate`, `CreatedDate`, `FederationIdentifier`, `Profile.Name`, `Profile.UserType` — AUTH, USER, PRIV, GUEST, MON.
+- login_history: `UserId`, `LoginTime`, `LoginType`, `Status`, `Application`, `TlsProtocol`, `CipherSuite`, and `SourceIp` as a prefix — AUTH-006, USER-004, USER-005, USER-006. `SourceIp` is kept for the person reading the snapshot.
+- sites: `Id`, `Name`, `Status` — GUEST-001.
+- networks: `Id`, `Name`, `Status`, `OptionsSelfRegistrationEnabled`, `OptionsGuestFileAccessEnabled`, `OptionsGuestChatterEnabled`, `OptionsApiAccessEnabled` — GUEST-001, GUEST-007.
+- setup_audit_trail: `Id`, `Action`, `Section`, `Display`, `CreatedDate`, `CreatedById`, `CreatedBy.Username` — MON.
+- certificates: `MasterLabel` is kept. INTEG uses it as the display name. It is not the site label.
+
+Info logs do not include record bodies. The log formatter and rule-error
+text strip email addresses as well as session ids and bearer tokens.
+`docs/PRIVACY.md` is the operator note.

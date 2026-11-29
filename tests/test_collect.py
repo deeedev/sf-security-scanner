@@ -61,6 +61,8 @@ def test_collect_full_org_projects_and_orders_dependencies(tmp_path) -> None:
     assert "Acme" in (snapshot.datasets["aura_sources"].query or "")
     assert "Acme" in (snapshot.datasets["lwc_sources"].query or "")
     assert snapshot.datasets["scanning_user"].records[0]["has_modify_all_data"] is True
+    assert snapshot.datasets["login_history"].records[0]["SourceIp"] == "203.0.113.0/24"
+    assert "203.0.113.10" in json.dumps(security)
     path = tmp_path / "org.json"
     write_snapshot(path, snapshot)
     assert os.stat(path).st_mode & 0o777 == 0o600

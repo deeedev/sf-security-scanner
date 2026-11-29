@@ -23,10 +23,10 @@ Severity: **high** can leak a token, a secret, or org data, or can turn a scan i
 | SEC-13 | medium | `src/sfsec/analyzers/limits.py` | fixed (1,000,000 character cap; 200 KB input finishes under 2 s; `tests/test_analyzers.py`) |
 | SEC-14 | medium | `src/sfsec/snapshot.py` | fixed (64 MiB cap, symlink refusal, non-object JSON is `SnapshotError`; `tests/test_output_safety.py`) |
 | SEC-15 | medium | `.github/workflows/ci.yml:15` | confirmed |
-| PRV-01 | high | `src/sfsec/collect/redact.py:12` | confirmed |
-| PRV-02 | medium | `src/sfsec/collect/datasets/standard.py:77` | confirmed |
-| PRV-03 | medium | `docs/` (missing `PRIVACY.md`) | confirmed |
-| PRV-04 | medium | `src/sfsec/logging.py:13` | confirmed |
+| PRV-01 | high | `src/sfsec/collect/redact.py` | fixed (federation ids, audit display, every report; `tests/test_privacy.py`) |
+| PRV-02 | medium | `src/sfsec/collect/datasets/standard.py` | fixed (unused fields dropped, login IPs always /24, public URL stays host-only) |
+| PRV-03 | medium | `docs/PRIVACY.md` | fixed |
+| PRV-04 | medium | `src/sfsec/scrub.py` | fixed (emails stripped from logs and rule errors; `tests/test_privacy.py`) |
 | EDGE-20 | medium | `src/sfsec/collect/datasets/special.py:188` | confirmed |
 | EDGE-21 | high | `src/sfsec/client/http.py` | fixed (refresh lock, one refresh reused by other workers; `tests/test_client.py`) |
 | EDGE-22 | medium | `src/sfsec/cli.py:138` | confirmed |

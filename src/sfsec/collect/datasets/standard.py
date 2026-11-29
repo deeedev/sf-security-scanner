@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from sfsec.collect.datasets.base import SoqlDataset
+from sfsec.collect.redact import redact_ip
 from sfsec.collect.soql import namespace_clause
 
 
@@ -31,6 +32,15 @@ def normalize_remote_sites(records: list[dict[str, Any]]) -> list[dict[str, Any]
             item["DisableProtocolSecurity"] = item["ProtocolMismatch"]
         rewritten.append(item)
     return rewritten
+
+
+def _prefix_login_ips(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Store LoginHistory addresses as a network prefix. No rule reads the host bits."""
+    for record in records:
+        source = record.get("SourceIp")
+        if isinstance(source, str) and source:
+            record["SourceIp"] = redact_ip(source)
+    return records
 
 
 def _host_only(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -86,10 +96,6 @@ def standard_datasets() -> list[SoqlDataset]:
                 "DefaultOpportunityAccess",
                 "DefaultLeadAccess",
                 "DefaultCaseAccess",
-                "DefaultCalendarAccess",
-                "DefaultPricebookAccess",
-                "DefaultCampaignAccess",
-                "TrialExpirationDate",
             ),
             required_fields=("Id", "Name"),
         ),
@@ -98,7 +104,7 @@ def standard_datasets() -> list[SoqlDataset]:
             source="tooling",
             sobject="SecurityHealthCheck",
             requires_permission="Modify All Data",
-            desired_fields=("Id", "Score", "CustomBaselineId", "DurableId"),
+            desired_fields=("Id", "Score", "DurableId"),
             required_fields=("Id", "Score"),
         ),
         SoqlDataset(
@@ -136,9 +142,6 @@ def standard_datasets() -> list[SoqlDataset]:
                 "ProfileId",
                 "LastLoginDate",
                 "CreatedDate",
-                "LastPasswordChangeDate",
-                "UserRoleId",
-                "IsPortalEnabled",
                 "FederationIdentifier",
             ),
             relationship_fields=("Profile.Name", "Profile.UserType"),
@@ -237,13 +240,12 @@ def standard_datasets() -> list[SoqlDataset]:
                 "Application",
                 "TlsProtocol",
                 "CipherSuite",
-                "AuthenticationServiceId",
-                "Platform",
             ),
             required_fields=("UserId", "LoginTime"),
             where="LoginTime = LAST_N_DAYS:30",
             where_fields=("LoginTime",),
             order_by="LoginTime DESC, Id",
+            transform=_prefix_login_ips,
         ),
         SoqlDataset(
             name="setup_audit_trail",
@@ -257,7 +259,6 @@ def standard_datasets() -> list[SoqlDataset]:
                 "Display",
                 "CreatedDate",
                 "CreatedById",
-                "DelegateUser",
             ),
             relationship_fields=("CreatedBy.Username",),
             required_fields=("Id", "Action", "CreatedDate"),
@@ -273,12 +274,7 @@ def standard_datasets() -> list[SoqlDataset]:
             desired_fields=(
                 "Id",
                 "Name",
-                "Subdomain",
-                "UrlPathPrefix",
                 "Status",
-                "SiteType",
-                "GuestUserId",
-                "MasterLabel",
             ),
             required_fields=("Id", "Name"),
         ),
@@ -291,12 +287,8 @@ def standard_datasets() -> list[SoqlDataset]:
                 "Id",
                 "Name",
                 "Status",
-                "UrlPathPrefix",
-                "SelfRegProfileId",
                 "OptionsSelfRegistrationEnabled",
                 "OptionsGuestChatterEnabled",
-                "OptionsAllowMembersToFlag",
-                "OptionsShowAllNetworkSettings",
                 "OptionsGuestFileAccessEnabled",
                 "OptionsApiAccessEnabled",
             ),

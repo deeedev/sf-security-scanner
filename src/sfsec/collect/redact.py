@@ -4,17 +4,23 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import re
 from typing import Any
 
 from sfsec.snapshot import DatasetSnapshot
+
+_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_IDENTITY_FIELDS = ("Username", "Email", "Name", "FederationIdentifier")
 
 
 def redact_datasets(datasets: dict[str, DatasetSnapshot], org_id: str | None) -> None:
     """Replace user names and IP addresses in place. The hash is stable for a user id."""
     org = org_id or ""
+    identities = _identities(datasets.get("users")) | _identities(datasets.get("scanning_user"))
     _redact_users(datasets.get("users"), org)
     _redact_users(datasets.get("scanning_user"), org)
-    _redact_audit(datasets.get("setup_audit_trail"), org)
+    _redact_audit(datasets.get("setup_audit_trail"), org, identities)
     _redact_login_ips(datasets.get("login_history"))
     _redact_security_ips(datasets.get("security_settings"))
     _redact_profile_ips(datasets.get("profiles_metadata"))
@@ -48,15 +54,31 @@ def _redact_users(dataset: DatasetSnapshot | None, org_id: str) -> None:
         if not isinstance(user_id, str) or not user_id:
             user_id = str(record.get("Username") or record.get("Name") or "unknown")
         token = user_alias(org_id, user_id)
-        for field in ("Username", "Email", "Name"):
+        for field in _IDENTITY_FIELDS:
             if record.get(field):
                 record[field] = token
 
 
-def _redact_audit(dataset: DatasetSnapshot | None, org_id: str) -> None:
+def _identities(dataset: DatasetSnapshot | None) -> set[str]:
+    found: set[str] = set()
+    if dataset is None or dataset.status != "ok":
+        return found
+    for record in dataset.records:
+        for field in _IDENTITY_FIELDS:
+            value = record.get(field)
+            if isinstance(value, str) and len(value.strip()) >= 3:
+                found.add(value)
+    return found
+
+
+def _redact_audit(dataset: DatasetSnapshot | None, org_id: str, identities: set[str]) -> None:
     if dataset is None or dataset.status != "ok":
         return
     for record in dataset.records:
+        for field in ("Display", "DelegateUser"):
+            value = record.get(field)
+            if isinstance(value, str) and value:
+                record[field] = _scrub_free_text(value, identities)
         created_by = record.get("CreatedBy")
         if not isinstance(created_by, dict) or not created_by.get("Username"):
             continue
@@ -104,6 +126,16 @@ def _redact_profile_ips(dataset: DatasetSnapshot | None) -> None:
         for item in ranges:
             if isinstance(item, dict):
                 _redact_range(item)
+
+
+def _scrub_free_text(text: str, identities: set[str]) -> str:
+    """Replace emails, known names, and IPv4 addresses in audit text."""
+    updated = _EMAIL.sub("[redacted-email]", text)
+    updated = _IPV4.sub(lambda match: redact_ip(match.group(0)), updated)
+    for value in sorted(identities, key=len, reverse=True):
+        if value in updated:
+            updated = updated.replace(value, "[redacted]")
+    return updated
 
 
 def _redact_range(item: dict[str, Any]) -> None:
