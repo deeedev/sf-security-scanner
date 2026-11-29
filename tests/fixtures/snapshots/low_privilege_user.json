@@ -163,6 +163,15 @@
       "status": "ok",
       "truncated": false
     },
+    "external_client_apps": {
+      "missing_fields": [],
+      "query": null,
+      "reason": "External Client Apps are not enabled in this org",
+      "records": [],
+      "source": "metadata",
+      "status": "unavailable",
+      "truncated": false
+    },
     "field_permissions_guest": {
       "missing_fields": [],
       "query": "SELECT Id FROM FieldPermissions",

@@ -53,6 +53,7 @@ A test compares this file with the registry.
 | csp_trusted_sites | tooling | View Setup and Configuration |
 | encryption_secrets | rest | Manage Encryption Keys |
 | event_log_files | rest | View Event Log Files |
+| external_client_apps | metadata | View Setup and Configuration |
 | field_permissions_guest | rest | View Setup and Configuration |
 | health_check | tooling | Modify All Data |
 | health_check_risks | tooling | Modify All Data |

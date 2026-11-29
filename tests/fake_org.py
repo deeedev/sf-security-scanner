@@ -342,6 +342,45 @@ def _read_metadata(type_name: str) -> str:
             "<isAdminApproved>true</isAdminApproved>"
             "</oauthConfig><oauthPolicy><ipRelaxation>ENFORCE</ipRelaxation></oauthPolicy>"
         )
+    elif type_name == "ExternalClientApplication":
+        inner = (
+            "<fullName>Example_Eca</fullName><label>Example ECA</label>"
+            "<distributionState>Local</distributionState>"
+            "<contactEmail>sfsec-vuln@example.invalid</contactEmail>"
+            "<orgScopedExternalApp>00DFAKEORG001:Example_Eca</orgScopedExternalApp>"
+        )
+    elif type_name == "ExtlClntAppOauthSettings":
+        inner = (
+            "<fullName>Example_Eca_oauth</fullName>"
+            "<externalClientApplication>Example_Eca</externalClientApplication>"
+            "<label>Example ECA Oauth</label>"
+            "<commaSeparatedOauthScopes>Api, Web</commaSeparatedOauthScopes>"
+        )
+    elif type_name == "ExtlClntAppGlobalOauthSettings":
+        inner = (
+            "<fullName>Example_Eca_glbl</fullName>"
+            "<externalClientApplication>Example_Eca</externalClientApplication>"
+            "<consumerKey>3MVGexampleConsumerKey</consumerKey>"
+            "<consumerSecret>eca-consumer-secret-value</consumerSecret>"
+            "<callbackUrl>https://app.example.test/callback</callbackUrl>"
+            "<isPkceRequired>true</isPkceRequired>"
+            "<isSecretRequiredForRefreshToken>true</isSecretRequiredForRefreshToken>"
+            "<oauthLink>00DFAKEORG001:consumer</oauthLink>"
+        )
+    elif type_name == "ExtlClntAppOauthConfigurablePolicies":
+        inner = (
+            "<fullName>Example_Eca_plcy</fullName>"
+            "<externalClientApplication>Example_Eca</externalClientApplication>"
+            "<permittedUsersPolicyType>AdminApprovedPreAuthorized</permittedUsersPolicyType>"
+            "<refreshTokenPolicyType>SpecificLifetime</refreshTokenPolicyType>"
+            "<ipRelaxationPolicyType>Enforce</ipRelaxationPolicyType>"
+        )
+    elif type_name == "ExtlClntAppConfigurablePolicies":
+        inner = (
+            "<fullName>Example_Eca_plugins</fullName>"
+            "<externalClientApplication>Example_Eca</externalClientApplication>"
+            "<isEnabled>true</isEnabled><isOauthPluginEnabled>true</isOauthPluginEnabled>"
+        )
     elif type_name == "CorsWhitelistOrigin":
         inner = "<fullName>https://app.example.test</fullName><urlPattern>https://app.example.test</urlPattern>"
     elif type_name == "SamlSsoConfig":
@@ -365,6 +404,11 @@ def _describe_metadata() -> str:
             "ConnectedApp",
             "CorsWhitelistOrigin",
             "SamlSsoConfig",
+            "ExternalClientApplication",
+            "ExtlClntAppOauthSettings",
+            "ExtlClntAppGlobalOauthSettings",
+            "ExtlClntAppOauthConfigurablePolicies",
+            "ExtlClntAppConfigurablePolicies",
         )
     )
     return _envelope("describeMetadataResponse", f"<result>{objects}</result>")

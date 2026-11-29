@@ -125,6 +125,7 @@ def test_one_bad_metadata_chunk_keeps_the_rest() -> None:
     assert kept.status == "ok"
     assert [row["fullName"] for row in kept.records] == ["Good"]
     assert kept.failures == ["Bad"]
+    assert kept.failed_names == ["Bad:SOAP_FAULT"]
     assert kept.reason is not None and "Bad" in kept.reason
 
     class AllFail:
@@ -138,3 +139,4 @@ def test_one_bad_metadata_chunk_keeps_the_rest() -> None:
     failed = dataset.collect(AllFail(), SimpleNamespace(max_records=100))  # type: ignore[arg-type]
     assert failed.status == "error"
     assert failed.failures == ["Good", "Bad"]
+    assert failed.failed_names == ["Good:SOAP_FAULT", "Bad:SOAP_FAULT"]

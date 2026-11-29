@@ -800,3 +800,53 @@ text strip email addresses as well as session ids and bearer tokens.
 - `pip-audit` is run with `--skip-editable` because this package is not on
   PyPI. The pytest dev extra is `>=9.0.3,<10` so PYSEC-2026-1845 is not
   installed. Runtime dependencies were already inside a clean audit.
+
+## Phase 7 — connected apps and external client apps
+
+- `readMetadata` still chunks at 10. When a chunk fails, that chunk is retried
+  one full name at a time. A name that fails alone is stored as
+  `fullName:ERROR_CODE` on `dataset.failed_names`. The older `failures` list
+  stays the bare names. The dataset status is `ok` when at least one name was
+  read, and `error` only when every attempted read failed.
+- A ConnectedApp is not read when `fullName` starts with a namespace prefix
+  (`ns__`) or `manageableState` is `installed` or `installedManaged`
+  (case-insensitive). `installedEditable` is still read. Skipped names are
+  named in the dataset reason. They are not `failed_names`. Their OAuth
+  policy is not available from `readMetadata`; ConnectedApplication SOQL
+  still supplies the fields that object has, which do not include scopes or
+  IP relaxation. INTEG-004 and INTEG-005 therefore cannot see managed-package
+  scopes. That is the platform limit, not a pass on those apps.
+- INTEG-001, INTEG-003, INTEG-004, and INTEG-005 also read
+  `external_client_apps`. An explicit `isEnabled` false or
+  `isOauthPluginEnabled` false drops that app. A disabled flag that is
+  missing is not treated as disabled. `ipRelaxationPolicyType` `Bypass` and
+  `Bypass_2factor` match connected-app `BYPASS`. `Enforce_RelaxRefresh` does
+  not. `refreshTokenPolicyType` `Infinite` matches `infinite`.
+  `permittedUsersPolicyType` `AllSelfAuthorized` is self-authorize and still
+  needs an OAuth token before INTEG-001 fails. `distributionState` is
+  evidence on the finding. It is not a finding by itself.
+- A non-empty `failed_names` on `connected_apps_metadata` or
+  `external_client_apps` (status `ok`) means those four rules do not pass.
+  Findings stay FAIL and gain `evidence.partial_data`. No findings becomes
+  `NOT_EVALUATED` with reason `partial data: ...`. An unavailable external
+  client app dataset does not block the connected-app rules. The rules do
+  not list `external_client_apps` in `requires`.
+- External client app metadata types, verified against the Metadata API
+  guide: `ExternalClientApplication` (`.eca`), `ExtlClntAppOauthSettings`
+  (`.ecaOauth`), `ExtlClntAppGlobalOauthSettings` (`.ecaGlblOauth`, folder
+  `extlClntAppGlobalOauthSets`), `ExtlClntAppOauthConfigurablePolicies`
+  (`.ecaOauthPlcy`, folder `extlClntAppOauthPolicies`), and
+  `ExtlClntAppConfigurablePolicies` (`.ecaPlcy`, folder
+  `extlClntAppPolicies`). There is no `ExtlClntAppPolicies` type. Scopes are
+  `commaSeparatedOauthScopes`. IP, refresh, and permitted-user policies are
+  on `ExtlClntAppOauthConfigurablePolicies`. PKCE and the refresh secret are
+  on `ExtlClntAppGlobalOauthSettings`.
+- The stored ECA record drops `consumerKey`, `consumerSecret`, certificate
+  bodies, `oauthLink`, `orgScopedExternalApp`, `contactEmail`, and
+  `contactPhone`. Those values identify the org or the client secret.
+- A listMetadata error of `INVALID_TYPE`, `NOT_FOUND`,
+  `FUNCTIONALITY_NOT_ENABLED`, or HTTP 403/404 on every ECA type makes the
+  dataset `unavailable` with reason `External Client Apps are not enabled in
+  this org`. `UNKNOWN_EXCEPTION` stays an error for that type and is recorded
+  in `failed_names`. Doctor treats the dataset as available when
+  `describeMetadata` lists `ExternalClientApplication`.

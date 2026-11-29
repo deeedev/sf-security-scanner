@@ -222,6 +222,34 @@
       "status": "ok",
       "truncated": false
     },
+    "external_client_apps": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "callbackUrl": "https://app.example.test/eca",
+          "distributionState": "Local",
+          "fullName": "Loose_Eca",
+          "ipRelaxationPolicyType": "Bypass",
+          "isEnabled": true,
+          "isOauthPluginEnabled": true,
+          "isPkceRequired": false,
+          "isSecretRequiredForRefreshToken": false,
+          "label": "Loose ECA",
+          "permittedUsersPolicyType": "AllSelfAuthorized",
+          "refreshTokenPolicyType": "Infinite",
+          "scopes": [
+            "Full",
+            "Api",
+            "RefreshToken"
+          ]
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
     "field_permissions_guest": {
       "missing_fields": [],
       "query": "SELECT Id FROM FieldPermissions",
@@ -594,6 +622,14 @@
           "Id": "0Oa000000000001",
           "LastUsedDate": "2025-01-01T00:00:00Z",
           "UseCount": 4,
+          "UserId": "005USER00000001"
+        },
+        {
+          "AppName": "Loose ECA",
+          "CreatedDate": "2026-01-01T00:00:00Z",
+          "Id": "0Oa000000000002",
+          "LastUsedDate": "2025-01-01T00:00:00Z",
+          "UseCount": 1,
           "UserId": "005USER00000001"
         }
       ],

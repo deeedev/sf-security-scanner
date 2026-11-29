@@ -14,7 +14,7 @@ import re
 import ssl
 import threading
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -58,11 +58,17 @@ READ_CHUNK = 10
 
 @dataclass
 class MetadataReadResult:
-    """Records from readMetadata plus the full names whose chunk failed."""
+    """Records from readMetadata plus the full names whose read failed.
+
+    ``failure_codes`` maps each failed full name to the Salesforce error code.
+    A failed chunk is retried one name at a time, so one bad name does not drop
+    the other names in that chunk.
+    """
 
     records: list[dict[str, Any]]
     failed_names: list[str]
     error: SalesforceApiError | None = None
+    failure_codes: dict[str, str] = field(default_factory=dict)
 
 
 class QueryResult:
@@ -231,20 +237,45 @@ class SalesforceClient:
         return detailed.records
 
     def metadata_read_detailed(self, metadata_type: str, full_names: list[str]) -> MetadataReadResult:
-        """readMetadata per chunk. One failed chunk does not drop the chunks that succeeded."""
+        """readMetadata per chunk of 10. A failed chunk is retried one full name at a time."""
         records: list[dict[str, Any]] = []
         failed: list[str] = []
+        codes: dict[str, str] = {}
         error: SalesforceApiError | None = None
         for start in range(0, len(full_names), READ_CHUNK):
             chunk = full_names[start : start + READ_CHUNK]
-            try:
-                body = self._soap("readMetadata", read_metadata_body(metadata_type, chunk))
-            except SalesforceApiError as exc:
-                failed.extend(chunk)
-                error = exc
-                continue
-            records.extend(read_records(body))
-        return MetadataReadResult(records=records, failed_names=failed, error=error)
+            got, bad, chunk_error = self._read_metadata_names(metadata_type, chunk)
+            records.extend(got)
+            for name, code in bad:
+                failed.append(name)
+                codes[name] = code
+            if chunk_error is not None:
+                error = chunk_error
+        return MetadataReadResult(records=records, failed_names=failed, error=error, failure_codes=codes)
+
+    def _read_metadata_names(
+        self, metadata_type: str, full_names: list[str]
+    ) -> tuple[list[dict[str, Any]], list[tuple[str, str]], SalesforceApiError | None]:
+        """Read these names. On failure of more than one name, retry each name alone."""
+        try:
+            body = self._soap("readMetadata", read_metadata_body(metadata_type, full_names))
+        except SalesforceApiError as exc:
+            if len(full_names) <= 1:
+                code = exc.error_code or "UNKNOWN"
+                if not full_names:
+                    return [], [], exc
+                return [], [(full_names[0], code)], exc
+            records: list[dict[str, Any]] = []
+            failed: list[tuple[str, str]] = []
+            last: SalesforceApiError = exc
+            for name in full_names:
+                got, bad, one_error = self._read_metadata_names(metadata_type, [name])
+                records.extend(got)
+                failed.extend(bad)
+                if one_error is not None:
+                    last = one_error
+            return records, failed, last
+        return read_records(body), [], None
 
     def describe_metadata(self) -> dict[str, Any]:
         """describeMetadata, cached for the run. Used by doctor, not by data queries."""

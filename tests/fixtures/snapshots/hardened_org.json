@@ -210,6 +210,32 @@
       "status": "ok",
       "truncated": false
     },
+    "external_client_apps": {
+      "missing_fields": [],
+      "query": null,
+      "reason": null,
+      "records": [
+        {
+          "callbackUrl": "https://app.example.test/eca",
+          "distributionState": "Local",
+          "fullName": "Example_Eca",
+          "ipRelaxationPolicyType": "Enforce",
+          "isEnabled": true,
+          "isOauthPluginEnabled": true,
+          "isPkceRequired": true,
+          "isSecretRequiredForRefreshToken": true,
+          "label": "Example ECA",
+          "permittedUsersPolicyType": "AdminApprovedPreAuthorized",
+          "refreshTokenPolicyType": "SpecificLifetime",
+          "scopes": [
+            "Api"
+          ]
+        }
+      ],
+      "source": "metadata",
+      "status": "ok",
+      "truncated": false
+    },
     "field_permissions_guest": {
       "missing_fields": [],
       "query": "SELECT Id FROM FieldPermissions",

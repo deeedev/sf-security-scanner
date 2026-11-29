@@ -81,8 +81,10 @@ class DatasetSnapshot(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     truncated: bool = False
     records: list[dict[str, Any]] = Field(default_factory=list)
-    # Names a metadata read could not fetch. Empty for REST datasets. Omitted from JSON when empty.
+    # Bare full names a metadata read could not fetch. Omitted from JSON when empty.
     failures: list[str] = Field(default_factory=list)
+    # ``fullName:ERROR_CODE`` for those reads. Rules treat a non-empty list as partial data.
+    failed_names: list[str] = Field(default_factory=list)
 
 
 class Snapshot(BaseModel):
@@ -141,8 +143,12 @@ def snapshot_json(snapshot: Snapshot) -> str:
     datasets = payload.get("datasets")
     if isinstance(datasets, dict):
         for dataset in datasets.values():
-            if isinstance(dataset, dict) and not dataset.get("failures"):
+            if not isinstance(dataset, dict):
+                continue
+            if not dataset.get("failures"):
                 dataset.pop("failures", None)
+            if not dataset.get("failed_names"):
+                dataset.pop("failed_names", None)
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
 

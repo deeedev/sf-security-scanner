@@ -47,6 +47,15 @@ def test_collect_full_org_projects_and_orders_dependencies(tmp_path) -> None:
     assert session_token() not in blob
     assert "placeholder-secret" not in blob
     assert "consumerSecret" not in blob
+    assert "eca-consumer-secret-value" not in blob
+    assert "3MVGexampleConsumerKey" not in blob
+    assert "00DFAKEORG001:consumer" not in blob
+    assert "00DFAKEORG001:Example_Eca" not in blob
+    eca = snapshot.datasets["external_client_apps"].records
+    assert eca and eca[0]["fullName"] == "Example_Eca"
+    assert eca[0]["scopes"] == ["Api", "Web"]
+    assert eca[0]["ipRelaxationPolicyType"] == "Enforce"
+    assert "contactEmail" not in eca[0]
     assert "BEGIN CERTIFICATE" not in blob
     security = snapshot.datasets["security_settings"].records[0]
     assert isinstance(security["networkAccess"]["ipRanges"], list)

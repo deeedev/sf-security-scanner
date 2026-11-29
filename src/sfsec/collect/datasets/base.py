@@ -50,6 +50,7 @@ def make_dataset(
     missing_fields: list[str] | None = None,
     truncated: bool = False,
     failures: list[str] | None = None,
+    failed_names: list[str] | None = None,
 ) -> DatasetSnapshot:
     """Build a dataset snapshot. status is validated by the pydantic model later."""
     return DatasetSnapshot(
@@ -61,6 +62,7 @@ def make_dataset(
         truncated=truncated,
         records=list(records or []),
         failures=list(failures or []),
+        failed_names=list(failed_names or []),
     )
 
 

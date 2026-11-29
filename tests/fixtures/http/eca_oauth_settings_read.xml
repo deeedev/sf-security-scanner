@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <readMetadataResponse xmlns="http://soap.sforce.com/2006/04/metadata">
+      <result>
+        <records xsi:type="ExtlClntAppOauthSettings">
+          <fullName>SFSEC_Vuln_Eca_oauth</fullName>
+          <commaSeparatedOauthScopes>Full, Api, RefreshToken</commaSeparatedOauthScopes>
+          <externalClientApplication>SFSEC_Vuln_Eca</externalClientApplication>
+          <label>SFSEC Vuln Eca Oauth</label>
+          <oauthLink>00DFAKEORG001:consumer</oauthLink>
+        </records>
+      </result>
+    </readMetadataResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

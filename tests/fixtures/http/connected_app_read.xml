@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <readMetadataResponse xmlns="http://soap.sforce.com/2006/04/metadata">
+      <result>
+        <records xsi:type="ConnectedApp">
+          <fullName>SFSEC_Vuln_App</fullName>
+          <contactEmail>sfsec-vuln@example.invalid</contactEmail>
+          <label>SFSEC Vuln App</label>
+          <oauthConfig>
+            <callbackUrl>https://example.invalid/callback</callbackUrl>
+            <consumerKey>3MVGexampleConsumerKey</consumerKey>
+            <consumerSecret>secret-must-not-be-stored</consumerSecret>
+            <isAdminApproved>false</isAdminApproved>
+            <isPkceRequired>false</isPkceRequired>
+            <isSecretRequiredForRefreshToken>false</isSecretRequiredForRefreshToken>
+            <scopes>Full</scopes>
+            <scopes>Api</scopes>
+            <scopes>RefreshToken</scopes>
+          </oauthConfig>
+          <oauthPolicy>
+            <ipRelaxation>BYPASS</ipRelaxation>
+            <refreshTokenPolicy>infinite</refreshTokenPolicy>
+          </oauthPolicy>
+        </records>
+      </result>
+    </readMetadataResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

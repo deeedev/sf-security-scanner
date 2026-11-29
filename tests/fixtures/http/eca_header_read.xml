@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <readMetadataResponse xmlns="http://soap.sforce.com/2006/04/metadata">
+      <result>
+        <records xsi:type="ExternalClientApplication">
+          <fullName>SFSEC_Vuln_Eca</fullName>
+          <contactEmail>sfsec-vuln@example.invalid</contactEmail>
+          <contactPhone>555-0100</contactPhone>
+          <description>Intentionally weak external client app</description>
+          <distributionState>Local</distributionState>
+          <isProtected>false</isProtected>
+          <label>SFSEC Vuln Eca</label>
+          <orgScopedExternalApp>00DFAKEORG001:SFSEC_Vuln_Eca</orgScopedExternalApp>
+        </records>
+      </result>
+    </readMetadataResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

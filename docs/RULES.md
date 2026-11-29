@@ -647,11 +647,11 @@ Each MEDIUM_RISK setting is a medium finding and each LOW_RISK setting is a low 
 - **Requires:** connected_apps, oauth_tokens
 - **Tags:** oauth
 
-Connected apps where all users may self-authorize (OptionsAllowAdminApprovedUsersOnly is false, or metadata isAdminApproved is false) and at least one OAuth token exists for the app.
+Connected apps where all users may self-authorize (OptionsAllowAdminApprovedUsersOnly is false, or metadata isAdminApproved is false) and at least one OAuth token exists for the app. An external client app whose permittedUsersPolicyType is AllSelfAuthorized is the same finding when it also has a token. A metadata name that could not be read is partial data and is not a pass.
 
 **Risk.** Anyone who can sign in can approve the app for themselves, and a token shows that has already happened.
 
-**Remediation.** Open Setup > App Manager, edit the connected app, and under OAuth Policies select Admin approved users are pre-authorized. Then assign the app with a permission set.
+**Remediation.** Open Setup > App Manager, or Setup > External Client App Manager, edit the app, and select Admin approved users are pre-authorized. Then assign the app with a permission set.
 
 **References.**
 
@@ -681,11 +681,11 @@ One finding per connected app whose tokens have not been used for oauth_token_un
 - **Requires:** connected_apps
 - **Tags:** oauth
 
-Refresh token policy infinite, or a connected app whose RefreshTokenValidityPeriod is 0. A finite policy such as specific_lifetime passes.
+Refresh token policy infinite, or a connected app whose RefreshTokenValidityPeriod is 0. An external client app whose refreshTokenPolicyType is Infinite is the same finding. A finite policy such as specific_lifetime or SpecificLifetime passes. A metadata name that could not be read is partial data and is not a pass.
 
 **Risk.** A refresh token that lasts until someone revokes it survives password changes and employee departures.
 
-**Remediation.** Open Setup > App Manager, edit the connected app, and set the refresh token policy to expire after a period of inactivity or after a fixed lifetime.
+**Remediation.** Open Setup > App Manager, or Setup > External Client App Manager, edit the app, and set the refresh token policy to expire after a period of inactivity or after a fixed lifetime.
 
 **References.**
 
@@ -698,11 +698,11 @@ Refresh token policy infinite, or a connected app whose RefreshTokenValidityPeri
 - **Requires:** connected_apps_metadata
 - **Tags:** oauth
 
-Full scope together with ipRelaxation BYPASS is high. Api plus RefreshToken with BYPASS is high. Full scope on its own is medium.
+Full scope together with ipRelaxation BYPASS is high. Api plus RefreshToken with BYPASS is high. Full scope on its own is medium. An external client app uses the same thresholds: Full, or Api plus RefreshToken, with ipRelaxationPolicyType Bypass or Bypass_2factor is high. distributionState is included as evidence. A metadata name that could not be read is partial data and is not a pass.
 
 **Risk.** Full scope can call any API the user can call. Bypassing IP relaxation means that token works from any network.
 
-**Remediation.** Open Setup > App Manager, edit the connected app, remove the Full scope, and set IP relaxation to enforce IP restrictions.
+**Remediation.** Open Setup > App Manager, or Setup > External Client App Manager, edit the app, remove the Full scope, and set IP relaxation to enforce IP restrictions.
 
 **References.**
 
@@ -715,11 +715,11 @@ Full scope together with ipRelaxation BYPASS is high. Api plus RefreshToken with
 - **Requires:** connected_apps_metadata
 - **Tags:** oauth
 
-isPkceRequired or isSecretRequiredForRefreshToken is explicitly false. The rule is not evaluated when neither field was collected.
+isPkceRequired or isSecretRequiredForRefreshToken is explicitly false on a connected app or an external client app. The rule is not evaluated when neither field was collected. A metadata name that could not be read is partial data and is not a pass.
 
 **Risk.** A public client that refreshes tokens without PKCE, or a confidential client that refreshes without its secret, is easier to impersonate.
 
-**Remediation.** Open Setup > App Manager, edit the connected app, and require PKCE and a secret for the refresh token flow.
+**Remediation.** Open Setup > App Manager, or Setup > External Client App Manager, edit the app, and require PKCE and a secret for the refresh token flow.
 
 **References.**
 

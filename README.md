@@ -185,8 +185,11 @@ is below 70%. `NOT_EVALUATED` does not lower the score. It lowers coverage.
 - A rule is `NOT_EVALUATED`: the reason names the missing dataset or the
   permission or licence (Experience Cloud, Sites, Shield, Event Monitoring,
   Health Check, MFA). That is not a scan error.
-- Connected-app metadata returns `UNKNOWN_EXCEPTION` on some orgs. That
-  dataset stays `error`. Other connected-app data may still be present.
+- Connected-app metadata can return `UNKNOWN_EXCEPTION` for one name, often
+  a managed package. Those names are skipped or recorded as
+  `fullName:ERROR_CODE`. The dataset stays `ok` when another name was read.
+  A rule does not pass while any name failed. External client apps are
+  collected the same way, without consumer keys or secrets.
 - The output directory is not empty: pass `--overwrite`. A symlink is refused.
 - A baseline from another org or another sfsec major version prints a warning.
   The diff is still shown. The warning does not include the org id.

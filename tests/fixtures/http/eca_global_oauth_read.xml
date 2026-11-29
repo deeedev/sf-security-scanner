@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <readMetadataResponse xmlns="http://soap.sforce.com/2006/04/metadata">
+      <result>
+        <records xsi:type="ExtlClntAppGlobalOauthSettings">
+          <fullName>SFSEC_Vuln_Eca_glbl</fullName>
+          <callbackUrl>https://example.invalid/callback</callbackUrl>
+          <consumerKey>3MVGexampleConsumerKey</consumerKey>
+          <consumerSecret>secret-must-not-be-stored</consumerSecret>
+          <externalClientApplication>SFSEC_Vuln_Eca</externalClientApplication>
+          <isConsumerSecretOptional>true</isConsumerSecretOptional>
+          <isPkceRequired>false</isPkceRequired>
+          <isSecretRequiredForRefreshToken>false</isSecretRequiredForRefreshToken>
+          <label>SFSEC Vuln Eca Global</label>
+          <oauthLink>00DFAKEORG001:consumer</oauthLink>
+        </records>
+      </result>
+    </readMetadataResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

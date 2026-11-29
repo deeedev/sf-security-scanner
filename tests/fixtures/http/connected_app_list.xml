@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
+  <soapenv:Body>
+    <listMetadataResponse xmlns="http://soap.sforce.com/2006/04/metadata">
+      <result>
+        <createdByName>Example User</createdByName>
+        <fileName>connectedApps/SFSEC_Vuln_App.connectedApp</fileName>
+        <fullName>SFSEC_Vuln_App</fullName>
+        <id>0H4000000000001AAA</id>
+        <lastModifiedByName>Example User</lastModifiedByName>
+        <manageableState>unmanaged</manageableState>
+        <type>ConnectedApp</type>
+      </result>
+      <result>
+        <fileName>connectedApps/pkg__CPQIntegration.connectedApp</fileName>
+        <fullName>pkg__CPQIntegration</fullName>
+        <manageableState>installed</manageableState>
+        <namespacePrefix>pkg</namespacePrefix>
+        <type>ConnectedApp</type>
+      </result>
+      <result>
+        <fullName>CPQIntegration</fullName>
+        <manageableState>installedManaged</manageableState>
+        <type>ConnectedApp</type>
+      </result>
+    </listMetadataResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

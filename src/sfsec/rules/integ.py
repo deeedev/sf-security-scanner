@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 from sfsec.coerce import as_false, as_int, as_true
-from sfsec.engine.models import AffectedItem, Severity
+from sfsec.engine.models import AffectedItem, Finding, Severity
 from sfsec.engine.rule import RuleContext, RuleOutcome, build_finding, registered, rule
 from sfsec.rules.support import done, failed, normalize_name, skip
 from sfsec.timeutil import parse_datetime
@@ -26,11 +26,13 @@ _NAMED = ("https://help.salesforce.com/s/articleView?id=sf.named_credentials_abo
     requires=("connected_apps", "oauth_tokens"),
     description=(
         "Connected apps where all users may self-authorize (OptionsAllowAdminApprovedUsersOnly is false, "
-        "or metadata isAdminApproved is false) and at least one OAuth token exists for the app."
+        "or metadata isAdminApproved is false) and at least one OAuth token exists for the app. "
+        "An external client app whose permittedUsersPolicyType is AllSelfAuthorized is the same finding "
+        "when it also has a token. A metadata name that could not be read is partial data and is not a pass."
     ),
     risk="Anyone who can sign in can approve the app for themselves, and a token shows that has already happened.",
     remediation=(
-        "Open Setup > App Manager, edit the connected app, and under OAuth Policies select "
+        "Open Setup > App Manager, or Setup > External Client App Manager, edit the app, and select "
         "Admin approved users are pre-authorized. Then assign the app with a permission set."
     ),
     references=_OAUTH,
@@ -49,12 +51,12 @@ def check_self_authorize(ctx: RuleContext) -> RuleOutcome:
         findings.append(
             build_finding(
                 registered("INTEG-001"),
-                summary=f"Connected app {name} lets users self-authorize and has {len(tokens)} token(s)",
-                affected=[AffectedItem(type="ConnectedApplication", id=app["id"], name=name, detail="self-authorize")],
-                evidence={"total": len(tokens)},
+                summary=f"{_kind_name(app)} {name} lets users self-authorize and has {len(tokens)} token(s)",
+                affected=[_item(app, "self-authorize")],
+                evidence=_app_evidence(app, total=len(tokens)),
             )
         )
-    return failed(findings)
+    return _outcome(ctx, findings)
 
 
 @rule(
@@ -121,13 +123,14 @@ def check_unused_tokens(ctx: RuleContext) -> RuleOutcome:
     requires=("connected_apps",),
     description=(
         "Refresh token policy infinite, or a connected app whose RefreshTokenValidityPeriod is 0. "
-        "A finite policy such as specific_lifetime passes."
+        "An external client app whose refreshTokenPolicyType is Infinite is the same finding. "
+        "A finite policy such as specific_lifetime or SpecificLifetime passes. "
+        "A metadata name that could not be read is partial data and is not a pass."
     ),
     risk="A refresh token that lasts until someone revokes it survives password changes and employee departures.",
     remediation=(
-        "Open Setup > App Manager, edit the connected app, and set the refresh token policy to expire after a "
-        "period of inactivity "
-        "or after a fixed lifetime."
+        "Open Setup > App Manager, or Setup > External Client App Manager, edit the app, and set the refresh "
+        "token policy to expire after a period of inactivity or after a fixed lifetime."
     ),
     references=_OAUTH,
     tags=("oauth",),
@@ -141,14 +144,12 @@ def check_refresh_policy(ctx: RuleContext) -> RuleOutcome:
         findings.append(
             build_finding(
                 registered("INTEG-003"),
-                summary=f"Connected app {app['name']} refresh tokens do not expire",
-                affected=[
-                    AffectedItem(type="ConnectedApplication", id=app["id"], name=app["name"], detail="infinite refresh")
-                ],
-                evidence={"total": 1, "policy": app.get("refresh_policy")},
+                summary=f"{_kind_name(app)} {app['name']} refresh tokens do not expire",
+                affected=[_item(app, "infinite refresh")],
+                evidence=_app_evidence(app, policy=app.get("refresh_policy")),
             )
         )
-    return failed(findings)
+    return _outcome(ctx, findings)
 
 
 @rule(
@@ -159,15 +160,18 @@ def check_refresh_policy(ctx: RuleContext) -> RuleOutcome:
     requires=("connected_apps_metadata",),
     description=(
         "Full scope together with ipRelaxation BYPASS is high. Api plus RefreshToken with BYPASS is high. "
-        "Full scope on its own is medium."
+        "Full scope on its own is medium. An external client app uses the same thresholds: Full, or Api plus "
+        "RefreshToken, with ipRelaxationPolicyType Bypass or Bypass_2factor is high. "
+        "distributionState is included as evidence. A metadata name that could not be read is partial data "
+        "and is not a pass."
     ),
     risk=(
         "Full scope can call any API the user can call. Bypassing IP relaxation means that token works from any "
         "network."
     ),
     remediation=(
-        "Open Setup > App Manager, edit the connected app, remove the Full scope, and set IP relaxation to enforce IP "
-        "restrictions."
+        "Open Setup > App Manager, or Setup > External Client App Manager, edit the app, remove the Full scope, "
+        "and set IP relaxation to enforce IP restrictions."
     ),
     references=_OAUTH,
     tags=("oauth",),
@@ -191,13 +195,13 @@ def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
         findings.append(
             build_finding(
                 registered("INTEG-004"),
-                summary=f"Connected app {app['name']}: {detail}",
+                summary=f"{_kind_name(app)} {app['name']}: {detail}",
                 severity=severity,
-                affected=[AffectedItem(type="ConnectedApplication", id=app["id"], name=app["name"], detail=detail)],
-                evidence={"total": 1, "scopes": sorted(scopes), "ip_relaxation": app.get("ip_relaxation")},
+                affected=[_item(app, detail)],
+                evidence=_app_evidence(app, scopes=sorted(scopes), ip_relaxation=app.get("ip_relaxation")),
             )
         )
-    return failed(findings)
+    return _outcome(ctx, findings)
 
 
 @rule(
@@ -207,15 +211,17 @@ def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.LOW,
     requires=("connected_apps_metadata",),
     description=(
-        "isPkceRequired or isSecretRequiredForRefreshToken is explicitly false. "
-        "The rule is not evaluated when neither field was collected."
+        "isPkceRequired or isSecretRequiredForRefreshToken is explicitly false on a connected app or an "
+        "external client app. The rule is not evaluated when neither field was collected. "
+        "A metadata name that could not be read is partial data and is not a pass."
     ),
     risk=(
         "A public client that refreshes tokens without PKCE, or a confidential client that refreshes without its "
         "secret, is easier to impersonate."
     ),
     remediation=(
-        "Open Setup > App Manager, edit the connected app, and require PKCE and a secret for the refresh token flow."
+        "Open Setup > App Manager, or Setup > External Client App Manager, edit the app, and require PKCE and a "
+        "secret for the refresh token flow."
     ),
     references=_OAUTH,
     tags=("oauth",),
@@ -223,7 +229,10 @@ def check_scope_and_ip(ctx: RuleContext) -> RuleOutcome:
 def check_pkce(ctx: RuleContext) -> RuleOutcome:
     """Connected app does not require PKCE or a secret for refresh."""
     apps = _apps(ctx)
+    gap = _partial_gap(ctx)
     if not apps or not any(app["saw_pkce_fields"] for app in apps):
+        if gap:
+            return skip(gap)
         return skip("PKCE and refresh-secret fields were not in the snapshot")
     findings = []
     for app in apps:
@@ -237,14 +246,12 @@ def check_pkce(ctx: RuleContext) -> RuleOutcome:
         findings.append(
             build_finding(
                 registered("INTEG-005"),
-                summary=f"Connected app {app['name']}: {'; '.join(reasons)}",
-                affected=[
-                    AffectedItem(type="ConnectedApplication", id=app["id"], name=app["name"], detail="; ".join(reasons))
-                ],
-                evidence={"total": 1, "reasons": reasons},
+                summary=f"{_kind_name(app)} {app['name']}: {'; '.join(reasons)}",
+                affected=[_item(app, "; ".join(reasons))],
+                evidence=_app_evidence(app, reasons=reasons),
             )
         )
-    return failed(findings)
+    return _outcome(ctx, findings)
 
 
 @rule(
@@ -414,7 +421,20 @@ def _apps(ctx: RuleContext) -> list[dict[str, Any]]:
             existing = _blank_app(full_name, full_name)
             merged[key] = existing
         existing["meta"] = record
+        existing["full_name"] = full_name
         _apply_metadata(existing, record)
+    for record in ctx.records("external_client_apps"):
+        full_name = str(record.get("fullName") or "")
+        label = str(record.get("label") or full_name)
+        if not label and not full_name:
+            continue
+        if record.get("isEnabled") is False or record.get("isOauthPluginEnabled") is False:
+            continue
+        slot = _blank_app(label or full_name, full_name or label)
+        slot["kind"] = "ExternalClientApplication"
+        slot["full_name"] = full_name or label
+        _apply_eca(slot, record)
+        merged["eca:" + normalize_name(full_name or label)] = slot
     for slot in merged.values():
         rest = slot.get("rest")
         if isinstance(rest, dict):
@@ -430,6 +450,8 @@ def _blank_app(name: str, item_id: str) -> dict[str, Any]:
     return {
         "name": name,
         "id": item_id,
+        "full_name": name,
+        "kind": "ConnectedApplication",
         "rest": None,
         "meta": None,
         "scopes": [],
@@ -440,6 +462,7 @@ def _blank_app(name: str, item_id: str) -> dict[str, Any]:
         "pkce_false": False,
         "secret_false": False,
         "saw_pkce_fields": False,
+        "distribution_state": None,
     }
 
 
@@ -463,6 +486,30 @@ def _apply_metadata(slot: dict[str, Any], record: dict[str, Any]) -> None:
         slot["secret_false"] = as_false(oauth_map.get("isSecretRequiredForRefreshToken"))
 
 
+def _apply_eca(slot: dict[str, Any], record: dict[str, Any]) -> None:
+    slot["scopes"] = _scope_names(record.get("scopes"))
+    relaxation = str(record.get("ipRelaxationPolicyType") or "")
+    if relaxation.lower() in {"bypass", "bypass_2factor"}:
+        slot["ip_relaxation"] = "BYPASS"
+    elif relaxation:
+        slot["ip_relaxation"] = relaxation
+    policy = record.get("refreshTokenPolicyType")
+    slot["refresh_policy"] = policy
+    if isinstance(policy, str) and policy.lower() == "infinite":
+        slot["infinite"] = True
+    permitted = str(record.get("permittedUsersPolicyType") or "")
+    if permitted.lower() == "allselfauthorized":
+        slot["self_authorize"] = True
+    if "isPkceRequired" in record:
+        slot["saw_pkce_fields"] = True
+        slot["pkce_false"] = as_false(record.get("isPkceRequired"))
+    if "isSecretRequiredForRefreshToken" in record:
+        slot["saw_pkce_fields"] = True
+        slot["secret_false"] = as_false(record.get("isSecretRequiredForRefreshToken"))
+    if isinstance(record.get("distributionState"), str):
+        slot["distribution_state"] = record["distributionState"]
+
+
 def _scope_names(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(item) for item in value]
@@ -482,12 +529,62 @@ def _infinite_refresh(app: dict[str, Any]) -> bool:
 
 
 def _tokens_for(ctx: RuleContext, app: dict[str, Any]) -> list[dict[str, Any]]:
-    key = normalize_name(app["name"])
+    keys = {normalize_name(str(app["name"]))}
+    full_name = app.get("full_name")
+    if isinstance(full_name, str) and full_name:
+        keys.add(normalize_name(full_name))
     matched = []
     for token in ctx.records("oauth_tokens"):
-        if normalize_name(str(token.get("AppName") or "")) == key:
+        if normalize_name(str(token.get("AppName") or "")) in keys:
             matched.append(token)
     return matched
+
+
+def _partial_gap(ctx: RuleContext) -> str | None:
+    """Failed metadata names are partial data. A rule that would pass must not."""
+    parts: list[str] = []
+    for name in ("connected_apps_metadata", "external_client_apps"):
+        dataset = ctx.snapshot.datasets.get(name)
+        if dataset is None or dataset.status != "ok" or not dataset.failed_names:
+            continue
+        shown = ", ".join(dataset.failed_names[:20])
+        parts.append(f"{name}: {shown}")
+    if not parts:
+        return None
+    return "partial data: " + "; ".join(parts)
+
+
+def _outcome(ctx: RuleContext, findings: list[Finding]) -> RuleOutcome:
+    gap = _partial_gap(ctx)
+    if findings:
+        if gap:
+            for finding in findings:
+                evidence = dict(finding.evidence)
+                evidence["partial_data"] = gap
+                finding.evidence = evidence
+        return failed(findings)
+    if gap:
+        return skip(gap)
+    return done()
+
+
+def _item(app: dict[str, Any], detail: str) -> AffectedItem:
+    kind = str(app.get("kind") or "ConnectedApplication")
+    return AffectedItem(type=kind, id=app["id"], name=app["name"], detail=detail)
+
+
+def _kind_name(app: dict[str, Any]) -> str:
+    if app.get("kind") == "ExternalClientApplication":
+        return "External client app"
+    return "Connected app"
+
+
+def _app_evidence(app: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    evidence: dict[str, Any] = {"total": 1}
+    evidence.update(extra)
+    if app.get("distribution_state"):
+        evidence["distribution_state"] = app["distribution_state"]
+    return evidence
 
 
 def _legacy_principal(principal: str) -> bool:

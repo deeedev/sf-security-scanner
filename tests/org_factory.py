@@ -73,6 +73,7 @@ LOW_UNAVAILABLE = {
     "profiles_metadata": "INSUFFICIENT_ACCESS: metadata type is not visible",
     "sharing_rules": "INSUFFICIENT_ACCESS: metadata type is not visible",
     "connected_apps_metadata": "INSUFFICIENT_ACCESS: metadata type is not visible",
+    "external_client_apps": "External Client Apps are not enabled in this org",
     "cors_origins": "INSUFFICIENT_ACCESS: metadata type is not visible",
     "saml_sso": "INSUFFICIENT_ACCESS: metadata type is not visible",
     "apex_classes": "INSUFFICIENT_ACCESS: source is not visible",
@@ -191,7 +192,8 @@ def _records(kind: str) -> dict[str, list[dict[str, Any]]]:
         "networks": _networks(insecure),
         "connected_apps": [_connected_app(insecure)],
         "connected_apps_metadata": [_connected_metadata(insecure)],
-        "oauth_tokens": [_token(insecure)],
+        "external_client_apps": [_external_client_app(insecure)],
+        "oauth_tokens": _tokens(insecure),
         "remote_sites": _remote_sites(insecure),
         "csp_trusted_sites": [_csp(insecure)],
         "cors_origins": [_cors(insecure)],
@@ -899,6 +901,38 @@ def _connected_metadata(insecure: bool) -> dict[str, Any]:
     }
 
 
+def _external_client_app(insecure: bool) -> dict[str, Any]:
+    if insecure:
+        return {
+            "fullName": "Loose_Eca",
+            "label": "Loose ECA",
+            "distributionState": "Local",
+            "scopes": ["Full", "Api", "RefreshToken"],
+            "callbackUrl": "https://app.example.test/eca",
+            "isPkceRequired": False,
+            "isSecretRequiredForRefreshToken": False,
+            "permittedUsersPolicyType": "AllSelfAuthorized",
+            "refreshTokenPolicyType": "Infinite",
+            "ipRelaxationPolicyType": "Bypass",
+            "isOauthPluginEnabled": True,
+            "isEnabled": True,
+        }
+    return {
+        "fullName": "Example_Eca",
+        "label": "Example ECA",
+        "distributionState": "Local",
+        "scopes": ["Api"],
+        "callbackUrl": "https://app.example.test/eca",
+        "isPkceRequired": True,
+        "isSecretRequiredForRefreshToken": True,
+        "permittedUsersPolicyType": "AdminApprovedPreAuthorized",
+        "refreshTokenPolicyType": "SpecificLifetime",
+        "ipRelaxationPolicyType": "Enforce",
+        "isOauthPluginEnabled": True,
+        "isEnabled": True,
+    }
+
+
 def _token(insecure: bool) -> dict[str, Any]:
     return {
         "Id": "0Oa000000000001",
@@ -908,6 +942,22 @@ def _token(insecure: bool) -> dict[str, Any]:
         "LastUsedDate": "2025-01-01T00:00:00Z" if insecure else "2026-11-20T00:00:00Z",
         "UseCount": 4,
     }
+
+
+def _tokens(insecure: bool) -> list[dict[str, Any]]:
+    rows = [_token(insecure)]
+    if insecure:
+        rows.append(
+            {
+                "Id": "0Oa000000000002",
+                "AppName": "Loose ECA",
+                "UserId": USER_A,
+                "CreatedDate": "2026-01-01T00:00:00Z",
+                "LastUsedDate": "2025-01-01T00:00:00Z",
+                "UseCount": 1,
+            }
+        )
+    return rows
 
 
 def _remote_sites(insecure: bool) -> list[dict[str, Any]]:
