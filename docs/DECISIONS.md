@@ -1046,3 +1046,16 @@ text strip email addresses as well as session ids and bearer tokens.
   (`LIKE '%\_\_c'`) returned zero rows on the scratch org. Custom objects
   are names from `IsCustomizable = true AND IsCustomSetting = false` that
   end in `__c`, capped at 40 after a 5,000-row list cap.
+
+## Phase 9 — practices review fixes
+
+- BPD-001 and BPD-002 re-check the stored count. A group of exactly 10,000
+  passes; 10,001 fails. The collector still drops groups at or under 10,000,
+  so a live snapshot does not contain the passing side. A non-numeric count
+  is ignored rather than failed.
+- BPL-008's negative case uses Enterprise. The hardened fixture is Developer,
+  and that edition has no verified custom-object cap, so the rule is
+  `NOT_EVALUATED` there instead of `PASS`.
+- Component API cutoffs in the per-rule tests are 30.0 (medium, the retired
+  platform generation) and 45.0 (pass). 31.0 and 44.9 stay low. Version 45.0
+  is the maintainability ceiling, not a claim that the component API is retired.

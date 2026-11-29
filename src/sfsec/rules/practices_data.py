@@ -44,7 +44,7 @@ _STANDARD = ("Account", "Contact", "Lead")
     tags=("data",),
 )
 def check_ownership_skew(ctx: RuleContext) -> RuleOutcome:
-    """Groups the collector already filtered with HAVING COUNT(Id) > 10000."""
+    """Fail only when a stored group is over 10,000. Exactly 10,000 passes."""
     return _skew(ctx, "BPD-001", "ownership")
 
 
@@ -257,7 +257,7 @@ def check_inactive_validation(ctx: RuleContext) -> RuleOutcome:
 
 
 def _skew(ctx: RuleContext, rule_id: str, kind: str) -> RuleOutcome:
-    rows = [row for row in ctx.records("data_skew") if row.get("kind") == kind]
+    rows = [row for row in ctx.records("data_skew") if row.get("kind") == kind and _over_skew(row)]
     if not rows:
         return done()
     cost = cost_record(ctx.records("data_skew"))
@@ -331,6 +331,14 @@ def _validation_without_entity(ctx: RuleContext) -> bool:
 def _truncated(ctx: RuleContext) -> bool:
     dataset = ctx.snapshot.datasets.get("field_definitions")
     return bool(dataset is not None and dataset.truncated)
+
+
+def _over_skew(row: dict[str, Any]) -> bool:
+    """True when the group count is above the published 10,000 line."""
+    count = row.get("count")
+    if isinstance(count, bool) or not isinstance(count, (int, float)):
+        return False
+    return float(count) > SKEW_THRESHOLD
 
 
 def _entity_skip(reason: str = "EntityDefinition was not collected") -> RuleOutcome:
