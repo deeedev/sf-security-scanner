@@ -277,6 +277,35 @@ def test_read_only_blocks_writes_before_send() -> None:
     assert soap_operation(b"not-xml") is None
 
 
+def test_soap_http_fault_is_a_short_api_error() -> None:
+    """A non-200 SOAP Fault must not be stored as the raw envelope or retried."""
+    fault = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+        "<soapenv:Body><soapenv:Fault>"
+        "<faultcode>sf:UNKNOWN_EXCEPTION</faultcode>"
+        "<faultstring>UNKNOWN_EXCEPTION: An unexpected error occurred. "
+        "Please include this ErrorId if you contact support: 000000000-0000 (0)"
+        "</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>"
+    )
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(500, content=fault.encode())
+
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__regex=r"https://example\.test/.*").mock(side_effect=handler)
+        client = _client()
+        with pytest.raises(SalesforceApiError) as caught:
+            client.metadata_read("ConnectedApp", ["Example"])
+        client.close()
+    assert calls["n"] == 1
+    assert caught.value.error_code == "UNKNOWN_EXCEPTION"
+    assert "soapenv:Envelope" not in caught.value.message
+    assert "000000000-0000" in caught.value.message
+
+
 def test_soap_parsing_single_and_repeated_children() -> None:
     single = parse_soap_response((FIXTURES / "soap_ip_ranges.xml").read_bytes())
     records = read_records(single)

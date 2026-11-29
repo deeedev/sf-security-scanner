@@ -148,6 +148,10 @@ class SoqlDataset:
                 retried = self._retry_without_relationships(client, ctx, describe, describe_reason)
                 if retried is not None:
                     return retried
+            if _order_by_rejected(exc) and " ORDER BY " in plan.soql:
+                retried = self._retry_without_order(client, ctx, plan)
+                if retried is not None:
+                    return retried
             mapped = from_api_error(self.source, exc, query=plan.soql)
             return mapped
         records = project_records(result.records, plan.selected)
@@ -199,6 +203,34 @@ class SoqlDataset:
             missing_fields=missing,
             truncated=result.truncated,
         )
+
+    def _retry_without_order(
+        self,
+        client: SalesforceClient,
+        ctx: Any,
+        plan: Any,
+    ) -> DatasetSnapshot | None:
+        """Some tooling objects describe Id as sortable and then reject ORDER BY Id."""
+        soql = plan.soql.split(" ORDER BY ", 1)[0]
+        try:
+            result = client.execute_query(soql, tooling=self.source == "tooling", cap=ctx.max_records)
+        except SalesforceApiError:
+            return None
+        records = project_records(result.records, plan.selected)
+        if self.transform is not None:
+            records = self.transform(records)
+        return make_dataset(
+            status="ok",
+            source=self.source,
+            records=records,
+            query=soql,
+            missing_fields=plan.missing_fields,
+            truncated=result.truncated,
+        )
+
+
+def _order_by_rejected(exc: SalesforceApiError) -> bool:
+    return exc.error_code == "MALFORMED_QUERY" and "order by" in exc.message.lower()
 
 
 def _unique_list(values: Sequence[str]) -> list[str]:

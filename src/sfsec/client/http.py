@@ -315,6 +315,9 @@ class SalesforceClient:
             if self._is_daily_limit(response):
                 self.daily_limit_exhausted = True
                 raise DailyApiLimitExceeded(self._error_message(response))
+            fault = _soap_fault_error(response)
+            if fault is not None:
+                raise fault
             if _should_retry(response):
                 if attempt >= self.max_retries:
                     raise self._to_error(response)
@@ -426,6 +429,20 @@ def negotiate_api_version(client: SalesforceClient, requested: str) -> str:
 def _assert_select(soql: str) -> None:
     if not SELECT_RE.match(soql.lstrip()):
         raise ReadOnlyViolation("SOQL must start with SELECT")
+
+
+def _soap_fault_error(response: httpx.Response) -> SalesforceApiError | None:
+    """Turn a SOAP Fault into a short API error before the body is retried or stored."""
+    raw = response.content or b""
+    if b"Fault" not in raw and b"faultstring" not in raw.lower():
+        return None
+    try:
+        parse_soap_response(raw)
+    except SalesforceApiError as exc:
+        return SalesforceApiError(exc.status, exc.error_code, scrub_text(exc.message))
+    except Exception:
+        return None
+    return None
 
 
 def _should_retry(response: httpx.Response) -> bool:

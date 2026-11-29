@@ -18,6 +18,21 @@ def _with_risk(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return normalised
 
 
+def normalize_remote_sites(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Map the tooling field ProtocolMismatch onto DisableProtocolSecurity.
+
+    Metadata deploys the flag as disableProtocolSecurity. Tooling query on current
+    API versions returns ProtocolMismatch and does not expose DisableProtocolSecurity.
+    """
+    rewritten: list[dict[str, Any]] = []
+    for record in records:
+        item = dict(record)
+        if "DisableProtocolSecurity" not in item and "ProtocolMismatch" in item:
+            item["DisableProtocolSecurity"] = item["ProtocolMismatch"]
+        rewritten.append(item)
+    return rewritten
+
+
 def _host_only(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep the host of a public link and drop the path token."""
     rewritten: list[dict[str, Any]] = []
@@ -334,9 +349,11 @@ def standard_datasets() -> list[SoqlDataset]:
                 "EndpointUrl",
                 "IsActive",
                 "DisableProtocolSecurity",
+                "ProtocolMismatch",
                 "Description",
             ),
             required_fields=("Id", "EndpointUrl"),
+            transform=normalize_remote_sites,
         ),
         SoqlDataset(
             name="csp_trusted_sites",

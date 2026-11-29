@@ -482,3 +482,22 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
   other host, port, or scheme fails that query. The collector already turns
   an unexpected exception into a dataset `error`, so the rest of the scan
   continues. The client does not rewrite the URL onto the instance host.
+
+## Phase 4 — live collector fixes
+
+- `SecurityHealthCheck` describes `Id` as sortable and then rejects
+  `ORDER BY Id` with `MALFORMED_QUERY`. The default order stays `Id` when
+  `Id` is selected. On that error the collector retries the same query once
+  with the `ORDER BY` clause removed and stores the query that succeeded.
+  A second failure keeps the original error.
+- Tooling `RemoteProxy` does not have `DisableProtocolSecurity`. The same
+  flag is `ProtocolMismatch` (true on the seeded `http://example.com` site).
+  The collector asks for both. When only `ProtocolMismatch` is present it
+  copies that value onto `DisableProtocolSecurity` so NET-003 still reads
+  one field. The missing metadata name stays in `missing_fields`.
+- A SOAP response whose body is a Fault is raised as `SalesforceApiError`
+  with the fault code and faultstring, before retry logic. The raw envelope
+  is not stored on the dataset. `listMetadata` of `ConnectedApp` on this
+  Dev Hub returns `UNKNOWN_EXCEPTION`. That stays a dataset `error`, which
+  makes INTEG-004 and INTEG-005 `NOT_EVALUATED`. Connected apps cannot be
+  created here, so those rules cannot be seeded.

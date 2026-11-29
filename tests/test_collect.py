@@ -9,8 +9,6 @@ from datetime import datetime, timezone
 import httpx
 import pytest
 import respx
-from tests.conftest import make_credentials, session_token
-from tests.fake_org import INSTANCE, FakeOrg
 
 from sfsec.collect.collector import collect_snapshot
 from sfsec.collect.datasets import load_datasets
@@ -18,6 +16,8 @@ from sfsec.collect.datasets.base import SoqlDataset
 from sfsec.collect.registry import all_datasets
 from sfsec.errors import CollectionError
 from sfsec.snapshot import write_snapshot
+from tests.conftest import make_credentials, session_token
+from tests.fake_org import INSTANCE, FakeOrg
 
 
 def _collect(org: FakeOrg, **kwargs: object):
@@ -199,6 +199,116 @@ def test_optional_field_is_recorded_and_relationship_retries() -> None:
     assert "Profile.Name" in result.missing_fields
     assert "attributes" not in result.records[0]
     assert calls["n"] == 2
+
+
+def test_order_by_rejection_retries_without_the_clause() -> None:
+    """SecurityHealthCheck describes Id as sortable and then rejects ORDER BY Id."""
+    dataset = SoqlDataset(
+        name="health_check",
+        source="tooling",
+        sobject="SecurityHealthCheck",
+        requires_permission="Modify All Data",
+        desired_fields=("Id", "Score"),
+        required_fields=("Id", "Score"),
+    )
+    queries: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/describe"):
+            return httpx.Response(200, json={"fields": [{"name": "Id"}, {"name": "Score"}]})
+        soql = request.url.params.get("q", "")
+        queries.append(soql)
+        if "ORDER BY" in soql:
+            return httpx.Response(
+                400,
+                json=[
+                    {
+                        "message": "SecurityHealthCheck: column Id is not supported in ORDER BY clause",
+                        "errorCode": "MALFORMED_QUERY",
+                    }
+                ],
+            )
+        return httpx.Response(
+            200,
+            json={
+                "totalSize": 1,
+                "done": True,
+                "records": [
+                    {
+                        "attributes": {"type": "SecurityHealthCheck"},
+                        "Id": "0HC000000000001",
+                        "Score": 40,
+                    }
+                ],
+            },
+        )
+
+    creds = make_credentials()
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=handler)
+        from sfsec.client.http import SalesforceClient
+        from sfsec.collect.collector import CollectContext
+
+        client = SalesforceClient(creds, sleeper=lambda _seconds: None)
+        ctx = CollectContext(max_records=10, include_source=True, redact_pii=False, user_id=None, username=None)
+        result = dataset.collect(client, ctx)
+        client.close()
+    assert result.status == "ok"
+    assert result.records == [{"Id": "0HC000000000001", "Score": 40}]
+    assert result.query == "SELECT Id, Score FROM SecurityHealthCheck"
+    assert len(queries) == 2
+    assert "ORDER BY Id" in queries[0]
+
+
+def test_protocol_mismatch_fills_disable_protocol_security() -> None:
+    from sfsec.collect.datasets.standard import normalize_remote_sites
+
+    dataset = SoqlDataset(
+        name="remote_sites",
+        source="tooling",
+        sobject="RemoteProxy",
+        requires_permission="View Setup",
+        desired_fields=("Id", "EndpointUrl", "DisableProtocolSecurity", "ProtocolMismatch"),
+        required_fields=("Id", "EndpointUrl"),
+        transform=normalize_remote_sites,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/describe"):
+            return httpx.Response(
+                200,
+                json={"fields": [{"name": "Id"}, {"name": "EndpointUrl"}, {"name": "ProtocolMismatch"}]},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "totalSize": 1,
+                "done": True,
+                "records": [
+                    {
+                        "attributes": {"type": "RemoteProxy"},
+                        "Id": "0rp000000000001",
+                        "EndpointUrl": "http://example.com",
+                        "ProtocolMismatch": True,
+                    }
+                ],
+            },
+        )
+
+    creds = make_credentials()
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=handler)
+        from sfsec.client.http import SalesforceClient
+        from sfsec.collect.collector import CollectContext
+
+        client = SalesforceClient(creds, sleeper=lambda _seconds: None)
+        ctx = CollectContext(max_records=10, include_source=True, redact_pii=False, user_id=None, username=None)
+        result = dataset.collect(client, ctx)
+        client.close()
+    assert result.status == "ok"
+    assert "DisableProtocolSecurity" in result.missing_fields
+    assert result.records[0]["DisableProtocolSecurity"] is True
+    assert result.records[0]["EndpointUrl"] == "http://example.com"
 
 
 def test_forbidden_query_is_unavailable() -> None:
