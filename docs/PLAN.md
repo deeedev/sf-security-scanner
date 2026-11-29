@@ -800,3 +800,44 @@ CHANGELOG, ARCHITECTURE. Build wheel and smoke-run the installed CLI.
 - No secrets, tokens, real usernames, emails or org ids in any committed file
   (`git grep -nE '00D[A-Za-z0-9]{12,15}|@(gmail|outlook|salesforce|agentforce)\.com'`
   must return nothing outside docs that explain the pattern).
+
+---
+
+## 14. Platform Health module
+
+A second module scores the org against Salesforce's published best practices.
+The research, including every source that was opened and every check that was
+skipped, is `docs/BEST_PRACTICES_RESEARCH.md`.
+
+- Every rule has `module`: `security` or `practices`. Existing rules stay
+  `security`. New ids are BPA (Apex), BPF (Flow and workflow), BPL (limits),
+  BPD (data model and volume), BPU (access and users), BPX (UI), and BPO
+  (operations). This release ships 50 practices rules.
+- `scan` and `analyze` take `--modules security,practices`. The default is
+  both, from config `modules`. A rule outside the selection is omitted, not
+  marked not-evaluated. `sfsec rules list --module practices` filters the
+  catalogue. `--module` and `--category` combine.
+- `--fail-on` looks only at findings whose module is not `practices`.
+  `--fail-on-practices` looks only at practices findings and defaults to
+  none. Either threshold exits 1. `--fail-on-new` still applies to both.
+- The top-level `score` and `summary` stay the security module, so an old
+  consumer still reads a security score. `modules.security` repeats that
+  score when security rules ran. `modules.practices` is the Platform Health
+  score, graded with the same formula and its own categories. An empty
+  security selection still scores 100 with coverage 1.0.
+- Reports keep both modules visible. The quiet line keeps the `score=`
+  prefix and appends `health=` when practices ran. CSV adds `module` as the
+  last column. HTML has a module filter and a Platform Health card. SARIF
+  results carry `properties.module`, and BPA and BPX findings get the same
+  physical locations as CODE findings. JSON adds `modules` and
+  `finding.module` (default `security`) and does not remove existing fields.
+- New datasets go through the existing collector, redaction, and doctor.
+  Describe still decides which fields are queried. A missing required field
+  is `NOT_EVALUATED`. `--deep` is the only way the ownership and account
+  skew aggregates run. Without it, `data_skew` is `skipped` and BPD-001 and
+  BPD-002 are not evaluated. The dataset stores a cost row (queries, cap,
+  threshold, errors). Flow and workflow reads are capped (25 flows, 100
+  workflow rules) and store a projection plus a cost row, not the raw graph.
+- The same invariants hold: read-only, collect then analyse, deterministic
+  fingerprints, no network inside a rule, and no PII beyond what the
+  existing redaction already strips.

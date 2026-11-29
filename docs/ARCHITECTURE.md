@@ -147,6 +147,22 @@ The default path is `./sfsec-report-<orgid>-<timestamp>`.
 
 ## What this tree does not do
 
-There is no live-org run in this phase. Collector and client tests use
-`respx` against `https://example.test`. A scratch-org validation, and the
-`testorg/` project that seeds it, belong to the next phase.
+Collector and client tests use `respx` against `https://example.test`.
+Scratch-org validation is recorded in `docs/LIVE_VALIDATION.md`. The
+sentence above is the phase-3 boundary; later phases did run against
+`sfsec-` scratch orgs.
+
+## Platform Health
+
+Rules have a `module` of `security` or `practices`. The runner scores each
+module with the same formula. `Report.score` and `Report.summary` are the
+security module only. `Report.modules` holds `Security` and `Platform
+Health` when those modules were selected. A module that was not selected is
+absent, not scored as empty.
+
+`--fail-on` reads security findings. `--fail-on-practices` reads practices
+findings and defaults to off. `--modules` defaults to both.
+`--deep` is stored on `SnapshotOptions` and is the switch for the skew
+dataset. Flow metadata is reduced to a projection before it is stored.
+Code-pattern practices rules use `analyzers/source_cleaner.py` and
+`analyzers/apex_practices.py`, and they keep the original offsets.

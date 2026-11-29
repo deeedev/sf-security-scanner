@@ -42,7 +42,11 @@ A test compares this file with the registry.
 | Dataset | Source | Permission |
 | --- | --- | --- |
 | apex_classes | tooling | Author Apex |
+| apex_code_coverage | tooling | View Setup and Configuration |
+| apex_org_wide_coverage | tooling | View Setup and Configuration |
+| apex_test_results | tooling | View Setup and Configuration |
 | apex_triggers | tooling | Author Apex |
+| async_apex_jobs | rest | View Setup and Configuration |
 | aura_sources | tooling | Customize Application |
 | auth_providers | rest | View Setup and Configuration |
 | certificates | tooling | View Setup and Configuration |
@@ -50,11 +54,18 @@ A test compares this file with the registry.
 | connected_apps_metadata | metadata | View Setup and Configuration |
 | content_distributions | rest | View All Data |
 | cors_origins | metadata | View Setup and Configuration |
+| cron_triggers | rest | View Setup and Configuration |
 | csp_trusted_sites | tooling | View Setup and Configuration |
+| data_skew | rest | View All Data |
+| domains | rest | View Setup and Configuration |
+| duplicate_rules | rest | View Setup and Configuration |
 | encryption_secrets | rest | Manage Encryption Keys |
 | event_log_files | rest | View Event Log Files |
 | external_client_apps | metadata | View Setup and Configuration |
+| field_definitions | rest | View Setup and Configuration |
 | field_permissions_guest | rest | View Setup and Configuration |
+| flow_metadata | metadata | View Setup and Configuration |
+| flows | tooling | View Setup and Configuration |
 | health_check | tooling | Modify All Data |
 | health_check_risks | tooling | Modify All Data |
 | installed_packages | tooling | View Setup and Configuration |
@@ -65,8 +76,10 @@ A test compares this file with the registry.
 | networks | rest | View Setup and Configuration |
 | oauth_tokens | rest | View Setup and Configuration |
 | object_permissions | rest | View Setup and Configuration |
+| org_limits | rest | View Setup and Configuration |
 | organization | rest | View Setup and Configuration |
 | permission_set_assignments | rest | View Setup and Configuration |
+| permission_set_group_components | rest | View Setup and Configuration |
 | permission_sets | rest | View Setup and Configuration |
 | profiles_metadata | metadata | View Setup and Configuration |
 | public_documents | rest | View All Data |
@@ -82,6 +95,9 @@ A test compares this file with the registry.
 | trace_flags | tooling | View Setup and Configuration |
 | transaction_security_policies | rest | Transaction Security |
 | user_logins | rest | Manage Users |
+| user_roles | rest | View Setup and Configuration |
 | users | rest | View All Users |
+| validation_rules | tooling | View Setup and Configuration |
 | visualforce_components | tooling | Customize Application |
 | visualforce_pages | tooling | Customize Application |
+| workflow_rules | metadata | View Setup and Configuration |

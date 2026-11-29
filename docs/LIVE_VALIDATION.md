@@ -236,4 +236,72 @@ hardened fixtures and by `docs/LIVE_TESTING_GUIDE.md`.
 | USER-004 | PASS | PASS | PASS | PASS |  |
 | USER-005 | PASS | PASS | PASS | PASS |  |
 | USER-006 | PASS | PASS | PASS | PASS |  |
-| USER-007 | PASS | PASS | PASS | PASS |  |
+| USER-007 | PASS | PASS | PASS | PASS |
+
+## Platform health (0.3.0)
+
+Metadata under `testorg/practices/` was deployed only to `sfsec-scratch`. The
+first deploy was refused: the two record-triggered flows had nothing connected
+to Start, the Process Builder flow used `RecordAfterSave` (Workflow flows
+cannot), and the workflow rule used a task action this object does not
+support. The second deploy, 15 components, succeeded. It includes an active
+workflow rule, an active Process Builder (`processType` Workflow), two
+record-triggered flows on `SFSEC_Practices__c` with no trigger order, a
+record-triggered flow whose loop contains a record create, two Apex triggers
+on that object (one with `Trigger.new[0]` and an assignment, one that calls
+the handler), a class with SOQL and DML inside a loop, and an `@IsTest(SeeAllData=true)`
+method with no assertion.
+
+`sf apex run test --target-org sfsec-scratch` completed with 2 methods passed
+and 0 failed. The tooling test-run row matches that: `MethodsFailed` 0,
+`MethodsCompleted` 2, both results `Pass`. Org-wide `PercentCovered` on that
+scan is 0.
+
+`sfsec scan --target-org sfsec-scratch --deep --out /tmp/sfsec-practices-scan --format json`
+exits 1. Platform Health is 69, grade D, coverage 0.9800. Practices findings:
+critical 0, high 8, medium 8, low 50, info 0. Practices rules: FAIL 16, PASS 33,
+NOT_EVALUATED 1, ERROR 0. Category scores: Access Model 98, Apex Quality 45,
+Automation 67, Data Model 100, Experience 100, Limits 100, Operations 100.
+The same report's security score is 49, grade F, coverage 0.9079. That score
+is the security module only. It includes one critical AUTH-002 finding
+(two administrators have no MFA method), which the earlier 0.2.0 scan did not
+have. The top-level `score` stays the security score.
+
+`data_skew` ran 8 aggregate queries (cap 20 groups, threshold 10,000) and
+returned no groups. `field_definitions` is ok. Describe selected `DurableId`,
+`QualifiedApiName`, and `Description`. `InlineHelpText` is not a column on
+this API. Seven objects were queried (the five standard objects plus the two
+custom objects) and none of them is near a field cap or the documentation
+threshold. `duplicate_rules` is a REST query and is ok. BPL-008 is
+NOT_EVALUATED because the fetched edition page does not give a Developer
+Edition custom-object cap.
+
+| Seed | Rule | Status | Note |
+| --- | --- | --- | --- |
+| SOQL inside a loop | BPA-001 | FAIL | 1 high, `SFSEC_Practices_Bulk` |
+| DML inside a loop | BPA-002 | FAIL | 1 high, same class |
+| Two triggers on one object | BPA-003 | FAIL | 1 medium, `SFSEC_Practices_Logic` and `SFSEC_Practices_Other` |
+| Logic in the trigger body | BPA-004 | FAIL | 1 medium, `SFSEC_Practices_Logic` |
+| `Trigger.new[0]` | BPA-005 | FAIL | 1 medium, same trigger |
+| `SeeAllData=true` | BPA-010 | FAIL | 1 medium, `SFSEC_Practices_Tests` |
+| Test method with no assertion | BPA-011 | FAIL | 1 medium, same class |
+| Org-wide coverage under 75% | BPA-012 | FAIL | 1 high, `PercentCovered` 0 |
+| Per-class coverage | BPA-013 | FAIL | 2 high, 2 low |
+| Latest test run has failures | BPA-014 | PASS | The run completed with 0 failures, so a passing SeeAllData test does not fire this rule |
+| Active workflow rule | BPF-001 | FAIL | 1 high |
+| Active Process Builder | BPF-002 | FAIL | 1 high |
+| Record-triggered flows with no trigger order | BPF-003 | FAIL | 1 medium, the two after-save flows and the loop flow |
+| DML inside a flow loop | BPF-004 | FAIL | 1 high, the loop flow |
+| Record-triggered flow DML without a fault path | BPF-005 | FAIL | 1 medium, the loop flow |
+| Apex, flow, and workflow on one object | BPF-008 | FAIL | 1 medium, `SFSEC_Practices__c` |
+| Permission sets with no assignment | BPU-002 | FAIL | 48 low. These are sets already in the scratch org, not a seeded user |
+| Custom-object edition cap | BPL-008 | NOT_EVALUATED | Developer Edition cap was not on the fetched limits page |
+| Ownership and account skew | BPD-001, BPD-002 | PASS | `--deep` ran; no group exceeded 10,000 |
+| Field counts, descriptions, duplicate rules, inactive validation | BPD-003 through BPD-006, BPL-009 | PASS | Field queries succeeded after the describe filter |
+
+Empty-catch, `@future` in a loop, old API versions, oversized classes, Apex
+character usage, `System.debug` volume, obsolete flow versions, flow API
+version, every `/limits` rule, role depth, inactive job owners, Classic
+users, Visualforce and Aura inventory, enhanced domain, and async job
+failures are PASS. The seeded classes are small, on API 62.0, and the org is
+not near a limit. No practices rule is ERROR.  |

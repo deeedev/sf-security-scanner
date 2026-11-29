@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+Platform Health, a second module beside the security catalogue.
+
+- Rules carry a module, `security` or `practices`. The practices ids are BPA,
+  BPF, BPL, BPD, BPU, BPX, and BPO. The security score stays the top-level
+  score. `modules.practices` is the Platform Health score.
+- `scan` and `analyze` take `--modules`. The default is both. `--fail-on`
+  still looks only at security findings. `--fail-on-practices` defaults to
+  none. `sfsec rules list --module practices` lists the new catalogue.
+- `--deep` runs capped ownership and account-skew aggregates. Without it
+  those checks are not evaluated.
+- Reports separate the two modules. HTML has a module filter. CSV adds
+  `module` as the last column. JSON keeps the existing top-level fields.
+
 ## 0.2.0
 
 Production hardening.

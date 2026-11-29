@@ -697,7 +697,13 @@ These override the phase 1 note that SOAP uses `xml.etree` only.
   an empty string and `find_secrets` returns no hits. That is a false
   negative, including for secrets in that body: the body is stored unmasked
   because it was not scanned. A 200 KB pathological input finishes in under
-  two seconds.
+  two seconds. An Apex body with no quote and no `/` is returned as-is,
+  because it has no comment or string to blank. The method regex bounds an
+  unclosed annotation argument at 2,000 characters so `@Annotate(` repeated
+  without a `)` does not scan the rest of the file. An annotation argument
+  longer than that is not consumed as part of the signature; the visibility
+  keyword still starts the method, and the annotation stays in the preamble
+  where entry-point detection already looks.
 - `@IsTest` and `testmethod` are detected on source with comments and
   string contents blanked. Classes that match are excluded from CODE-002,
   CODE-003, and CODE-009 only. Other CODE rules still see test classes.
@@ -970,3 +976,73 @@ text strip email addresses as well as session ids and bearer tokens.
   INTEG-001 does not fail and INTEG-002 passes. INTEG-001 is `NOT_EVALUATED`
   on an org whose only connected-app metadata name failed, because that failed
   name is partial data.
+
+## Phase 8 — Platform Health
+
+- The top-level score stays security-only. An old report still loads because
+  `Finding.module` defaults to `security` and `Report.modules` defaults to
+  an empty object. Fingerprints do not include the module.
+- `--fail-on-practices` accepts an omitted value and the string `none`.
+  `fail_on` still rejects a YAML null, because its default is `high` and
+  null would be ambiguous. The practices default really is off.
+- Component API versions are not treated as retired platform APIs. Salesforce
+  says the Summer '25 retirement does not retire Apex, trigger, Visualforce,
+  Flow, or Process Builder versions. BPA-008, BPF-006, and BPX-002 are
+  maintainability findings. A version of 30 or below is medium. Below 45,
+  and Flow version 0, is low.
+- Org-wide coverage under 75 is the deploy gate and is high. A trigger with
+  zero covered lines and some uncovered lines is high. A class under 75
+  percent is low, and that class figure is our default, not a published
+  per-class gate. No `ApexOrgWideCoverage` row is not evaluated. No retained
+  test run is a pass.
+- The Apex character denominator stays 6,000,000. Scratch orgs allow 10 MB,
+  but a sandbox is not distinguishable from a scratch org in the snapshot.
+- Custom-object caps are only the ones the research could verify: Enterprise
+  200 and Unlimited 2000. Developer is not evaluated for BPL-008. Field caps
+  include Developer and Enterprise at 500. The insecure fixture is Enterprise
+  so the object rule can fire. No security rule reads `OrganizationType`.
+- Skew uses the published 10,000 line and is not a config threshold, because
+  the SOQL `HAVING` clause is a literal. Without `--deep` the dataset is
+  `skipped` and the rules are not evaluated. The cost row is copied into
+  finding evidence.
+- Flow DML-in-loop walks connectors until the path returns to the loop.
+  `noMoreValuesConnector` is outside the loop. Subflows are not fault-checked,
+  because Flow metadata does not list `faultConnector` on `FlowSubflow`.
+  Before-save flows are not fault-checked. Managed flows are skipped.
+- SOQL-for loops and `FOR UPDATE` are not DML or SOQL-in-loop violations.
+  `@future` matching is same-class only. Test classes are excluded from the
+  loop, debug, and character-sum rules. Empty catches include test classes.
+- Trace flags stay MON-004. There is no second finding. Packages behind
+  latest are skipped because the Tooling package objects do not expose an
+  AppExchange latest version. User access policies are skipped because no
+  fetched page says an org must have one. Method bytecode is skipped because
+  it is not on the class record.
+- BPX-001 cites the profile guidance page. No dedicated Classic-preference
+  article was in the fetched set. BPX-003 cites the Code Analyzer page as
+  the closest fetched modernisation note. BPX-004 uses the Domain object and
+  only treats a host ending in `.my.site.com` as an enhanced-domain signal.
+  The org login host is not guessed.
+- The scanner permission set was not given new user permissions. New
+  datasets use View Setup and Configuration, View All Users, or Author Apex.
+  `data_skew` names View All Data as its permission and does not add that
+  permission to the set. Storage limits that need Manage Users become a
+  missing-key not-evaluated, not a new permission.
+- Hardened fixtures have no practices findings, including info. Visualforce
+  stays on a current API version, and the Aura bundle name matches an LWC.
+  The insecure org is the one that fails every practices rule.
+- `FieldDefinition` rejects a query that has no filter on `EntityDefinitionId`
+  or `DurableId`. The collector queries Account, Contact, Lead, Case, and
+  Opportunity, plus up to 40 custom objects from `EntityDefinition`, each
+  with `WHERE EntityDefinition.QualifiedApiName = '<object>'`. The object
+  name has to match `^[A-Za-z][A-Za-z0-9_]*$`.
+- `DuplicateRule` is a REST object. The tooling path returns
+  `sObject type 'DuplicateRule' is not supported`.
+- `FieldDefinition` on the scratch org's API has `Description` and does not
+  have `InlineHelpText`. The collector describes the object and selects only
+  columns that exist, so a missing help-text column does not fail the dataset.
+  BPD-004 then uses whichever of the two columns was collected.
+- `EntityDefinition.QualifiedApiName LIKE '%__c'` is not a custom-object
+  filter: `_` is a SOQL single-character wildcard, and a backslash escape
+  (`LIKE '%\_\_c'`) returned zero rows on the scratch org. Custom objects
+  are names from `IsCustomizable = true AND IsCustomSetting = false` that
+  end in `__c`, capped at 40 after a 5,000-row list cap.
