@@ -79,3 +79,16 @@ PRIV-010 is NOT_EVALUATED because `PermissionsBypassMFAForUiLogins` is not on th
 Regression tests use scrubbed shapes for the Health Check `ORDER BY` error, the
 `ProtocolMismatch` field, a SOAP `UNKNOWN_EXCEPTION` fault, and a JSON describe that
 contains the label "Product Fault Code".
+
+## Wheel install
+
+`sfsec-0.1.0` was built as a wheel and installed, not editable, into a new virtualenv
+under `/tmp`. The installed package loads from that environment's `site-packages`,
+not from this repository. The wheel contains `sfsec/report/templates/report.html.j2`
+(14117 bytes), and the same file is present next to the installed `html_report` module.
+
+From that environment, `sfsec doctor --target-org sfsec-scratch` exits 0.
+`sfsec scan --target-org sfsec-scratch --out /tmp/sfsec-wheel-scan --format json,html,sarif`
+exits 1. Score 69, grade D. It wrote `report.json`, `report.html`, and `report.sarif`
+(SARIF 2.1.0). The HTML file is 260542 bytes, contains the template's filter script,
+and the scan printed no missing-template error.
