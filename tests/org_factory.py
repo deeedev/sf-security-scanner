@@ -601,6 +601,12 @@ def _setup_access(insecure: bool) -> list[dict[str, Any]]:
     return [
         {"Id": "0J0LEAK00000001", "ParentId": PS_GUEST, "SetupEntityId": APEX_LEAK, "SetupEntityType": "ApexClass"},
         {"Id": "0J0FLOW00000001", "ParentId": PS_GUEST, "SetupEntityId": FLOW_ID, "SetupEntityType": "FlowDefinition"},
+        {
+            "Id": "0J0PAGE00000001",
+            "ParentId": PS_GUEST,
+            "SetupEntityId": "066000000000099",
+            "SetupEntityType": "ApexPage",
+        },
     ]
 
 
@@ -1193,6 +1199,15 @@ def _triggers(insecure: bool) -> list[dict[str, Any]]:
 def _pages(insecure: bool) -> list[dict[str, Any]]:
     body = _src("visualforce/vulnerable.page") if insecure else _src("visualforce/safe.page")
     pages = [{"Id": "066000000000001", "Name": "Hello", "Markup": body, "ApiVersion": "62.0"}]
+    if insecure:
+        pages.append(
+            {
+                "Id": "066000000000099",
+                "Name": "GuestLeak",
+                "Markup": '<apex:page controller="Leak"><apex:outputText value="guest" /></apex:page>',
+                "ApiVersion": "62.0",
+            }
+        )
     return [*pages, *extra_page(insecure)]
 
 

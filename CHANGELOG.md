@@ -19,6 +19,10 @@ Local HTML review.
   on a sensitive object is medium. Edit or Delete is high. View All or Modify
   All is critical. A guest sharing rule with no criteria is critical. A
   criteria-based Read rule on any other object is not.
+- `GUEST-009` flags a Visualforce page granted to a guest when its controller
+  or extension is `without sharing`, or exposes Aura or Remote Action without
+  a sharing keyword. The platform login and error pages are ignored. The
+  scanner does not request the site.
 
 ## 0.3.0
 

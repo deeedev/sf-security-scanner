@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from sfsec.engine.models import Severity, Status
-from sfsec.rules.guest import _object_severity
+from sfsec.rules.guest import _object_severity, page_controller_names
 from tests.rules.harness import assert_negative, assert_positive, ids, results
 
 RULES = ids("GUEST")
@@ -50,3 +50,15 @@ def test_least_privilege_guest_access_is_not_critical() -> None:
     assert found.status == Status.FAIL
     assert {item.severity for item in found.findings} == {Severity.HIGH}
     assert results("hardened_org")["GUEST-002"].status == Status.PASS
+
+
+def test_guest_visualforce_controller_is_the_config_form_of_custom_controller_discovery() -> None:
+    markup = '<!-- controller="Hidden" --><apex:page controller="Safe" extensions="Other, Leak">'
+    assert page_controller_names(markup) == ["Safe", "Other", "Leak"]
+    found = results("insecure_org")["GUEST-009"]
+    assert found.status == Status.FAIL
+    assert len(found.findings) == 1
+    assert found.findings[0].severity == Severity.CRITICAL
+    assert found.findings[0].affected[0].name == "GuestLeak"
+    assert "Leak" in found.findings[0].summary
+    assert results("hardened_org")["GUEST-009"].status == Status.PASS

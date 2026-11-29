@@ -18,7 +18,7 @@ Two modules run unless you narrow them:
   does not change the security grade. A practices-only run leaves the
   top-level JSON `score` null.
 
-The catalogue is 141 rules: 91 security and 50 practices. The generated list,
+The catalogue is 142 rules: 92 security and 50 practices. The generated list,
 including each rule's datasets, risk, remediation, and reference URL, is
 [docs/RULES.md](docs/RULES.md). That file is produced by
 `sfsec rules list --format md`. Do not edit it by hand.
@@ -318,7 +318,11 @@ no criteria as critical, because it shares every record. A criteria-based Read
 rule on a sensitive object is medium. A criteria-based Read rule on any other
 object is not a finding. `GUEST-005` still fails `without sharing` as critical
 and an `@AuraEnabled` or `@RemoteAction` method that declares neither
-`with sharing` nor `inherited sharing` as high.
+`with sharing` nor `inherited sharing` as high. `GUEST-009` covers the
+Visualforce case those class grants miss: a page enabled for the guest whose
+controller or extension is insecure. Salesforce does not require that
+controller to be in Enabled Apex Class Access. Platform login and error pages
+are ignored.
 
 [AuraInspector](https://github.com/google/aura-inspector) is Mandiant's public
 scanner for this exposure. Its write-up,

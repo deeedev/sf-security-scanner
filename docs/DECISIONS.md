@@ -1161,3 +1161,16 @@ are [Secure guest users](https://help.salesforce.com/s/articleView?id=sf.network
 [guest user record access](https://help.salesforce.com/s/articleView?id=platform.networks_guest_user_record_best_practices.htm&type=5),
 [guest sharing rules](https://help.salesforce.com/s/articleView?id=platform.security_sharing_rules_guest.htm&type=5),
 and the [Spring '22 guest permission release note](https://help.salesforce.com/s/articleView?id=release-notes.rn_experiences_guest_user_license_update.htm&language=en_US&release=236&type=5).
+
+`GUEST-009` is the config form of AuraInspector's `get_custom_controllers`
+([src/aura_helper.py](https://github.com/google/aura-inspector/blob/main/src/aura_helper.py)).
+That function reads `apex://Class/ACTION$method` from the rendered site.
+A Visualforce controller runs for a guest when the page is enabled, without
+Enabled Apex Class Access, so `GUEST-005` does not see it. The rule reads the
+page grant and the class body in the snapshot. Login and error pages Salesforce
+adds to the guest profile are ignored. `audit` in
+[src/aura_cli.py](https://github.com/google/aura-inspector/blob/main/src/aura_cli.py)
+also probes the Aura endpoint, GraphQL, REST, SOAP, list views, and object
+home URLs. Those stay out: they are unauthenticated requests, and the
+configuration they depend on is already scored (API Enabled, guest API access,
+self-registration, CSP trusted sites, object permissions, and guest sharing).

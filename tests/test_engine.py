@@ -160,7 +160,7 @@ def test_registry_lists_the_full_catalogue() -> None:
         "PWD": 7,
         "NET": 6,
         "SHARE": 4,
-        "GUEST": 8,
+        "GUEST": 9,
         "INTEG": 8,
         "CODE": 12,
         "MON": 5,
@@ -173,7 +173,7 @@ def test_registry_lists_the_full_catalogue() -> None:
         "BPX": 4,
         "BPO": 2,
     }
-    assert len(rule_ids()) == 141
+    assert len(rule_ids()) == 142
     with pytest.raises(RuntimeError, match="duplicate rule"):
         register_rule(get_rule("HC-001"))
 
