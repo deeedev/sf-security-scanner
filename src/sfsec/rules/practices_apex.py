@@ -54,7 +54,8 @@ _APEX = ("apex_classes", "apex_triggers")
     module=MODULE,
     description=(
         "SOQL, SOSL, Database.query, Database.countQuery, Database.getQueryLocator, or Search.query inside a "
-        "loop body. A SOQL for-loop header is the bulk pattern and is not a finding. Test classes are excluded."
+        "loop body or a loop condition. A SOQL for-loop header is the bulk pattern and is not a finding. "
+        "Test classes are excluded."
     ),
     risk=(
         "A query per row consumes the 100 synchronous SOQL limit (200 in async) and fails the transaction once "
@@ -68,7 +69,7 @@ _APEX = ("apex_classes", "apex_triggers")
     tags=("apex", "bulk"),
 )
 def check_soql_in_loops(ctx: RuleContext) -> RuleOutcome:
-    """Flag query text that sits in a loop body and is not a SOQL for-loop header."""
+    """Flag a query in a loop body or condition. A SOQL for-loop header is excluded."""
     return _patterns(
         ctx, "BPA-001", soql_in_loops, "SOQL inside a loop", "soql_in_loop", severity=Severity.HIGH, tests=False
     )
@@ -82,8 +83,9 @@ def check_soql_in_loops(ctx: RuleContext) -> RuleOutcome:
     requires=_APEX,
     module=MODULE,
     description=(
-        "insert, update, upsert, delete, undelete, merge, or Database.insert/update/upsert/delete/undelete/merge/"
-        "convertLead inside a loop body. FOR UPDATE on a query is not DML. Test classes are excluded."
+        "insert, update, upsert, delete, undelete, merge, Database.insert/update/upsert/delete/undelete/merge/"
+        "convertLead, or EventBus.publish inside a loop body. FOR UPDATE on a query is not DML. "
+        "Test classes are excluded."
     ),
     risk="One DML statement per row hits the 150 DML limit and holds locks longer than a single list DML.",
     remediation=(
@@ -201,7 +203,10 @@ def check_trigger_logic(ctx: RuleContext) -> RuleOutcome:
     severity=Severity.MEDIUM,
     requires=_APEX,
     module=MODULE,
-    description="Trigger.new[0] or Trigger.old[0] in a class or trigger. That reads one row and ignores the rest.",
+    description=(
+        "Trigger.new[0] or Trigger.old[0] outside a test class. A Trigger.new.size() == 1 guard does not "
+        "suppress the finding, because the other rows are still ignored. Test classes are excluded."
+    ),
     risk="A bulk save of more than one row skips every record except the first, so most of the save is unchecked.",
     remediation=(
         "Open Setup > Custom Code > Apex Classes. Loop Trigger.new or Trigger.old, or pass the whole list to a "
@@ -211,7 +216,7 @@ def check_trigger_logic(ctx: RuleContext) -> RuleOutcome:
     tags=("apex", "bulk"),
 )
 def check_trigger_index(ctx: RuleContext) -> RuleOutcome:
-    """Flag Trigger.new[0] and Trigger.old[0], including in test classes."""
+    """Flag Trigger.new[0] and Trigger.old[0]. Test classes are not scanned."""
     return _patterns(
         ctx,
         "BPA-005",
@@ -219,7 +224,7 @@ def check_trigger_index(ctx: RuleContext) -> RuleOutcome:
         "single-record Trigger.new or Trigger.old",
         "trigger_index",
         severity=Severity.MEDIUM,
-        tests=True,
+        tests=False,
     )
 
 
@@ -232,7 +237,7 @@ def check_trigger_index(ctx: RuleContext) -> RuleOutcome:
     module=MODULE,
     description=(
         "A catch block with no tokens left after comments and string contents are blanked. A comment-only catch "
-        "is empty. Test classes are included."
+        "is empty. A catch that rethrows is not empty. Test classes are included."
     ),
     risk="A swallowed exception lets the transaction continue with missing work and no log of the failure.",
     remediation=(
@@ -419,11 +424,15 @@ def check_see_all_data(ctx: RuleContext) -> RuleOutcome:
     requires=("apex_classes",),
     module=MODULE,
     description=(
-        "A method marked @IsTest or testmethod whose body contains neither Assert. nor System.assert. A helper "
-        "in a test class that is not itself a test method is not flagged."
+        "A method marked @IsTest or testmethod whose body has no assertion. An assertion is Assert.<method>, "
+        "System.assert*, or a call whose name starts with assert. A helper that is not itself a test method "
+        "is not flagged."
     ),
     risk="A test without an assertion can pass while the code under test does nothing.",
-    remediation=("Open Setup > Custom Code > Apex Classes. Add Assert.areEqual or System.assert to every test method."),
+    remediation=(
+        "Open Setup > Custom Code > Apex Classes. Add Assert.areEqual, System.assert, or a helper whose name "
+        "starts with assert to every test method."
+    ),
     references=(TESTING,),
     tags=("apex", "tests"),
 )

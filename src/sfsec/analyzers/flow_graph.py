@@ -22,7 +22,11 @@ def as_list(value: object) -> list[dict[str, Any]]:
 
 
 def elements_in_loops(flow: dict[str, Any]) -> list[dict[str, str]]:
-    """Create, update, delete, or lookup elements reached from a loop's iteration path."""
+    """Create, update, delete, or lookup elements reached from a loop's iteration path.
+
+    A subflow on that path is not a hit. The called flow is judged from its own metadata,
+    because this graph does not contain the subflow's elements.
+    """
     nodes = _nodes(flow)
     hits: list[dict[str, str]] = []
     seen_pairs: set[tuple[str, str]] = set()

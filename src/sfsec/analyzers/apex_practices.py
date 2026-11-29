@@ -19,6 +19,7 @@ _DB_DML = re.compile(
     r"\bDatabase\s*\.\s*(?:insert|update|upsert|delete|undelete|merge|convertLead)\s*\(",
     re.IGNORECASE,
 )
+_EVENT = re.compile(r"\bEventBus\s*\.\s*publish\s*\(", re.IGNORECASE)
 _TRIGGER_INDEX = re.compile(r"\bTrigger\s*\.\s*(?:new|old)\s*\[\s*0\s*\]", re.IGNORECASE)
 _CATCH = re.compile(r"\bcatch\s*\(", re.IGNORECASE)
 _FUTURE = re.compile(r"@future\b", re.IGNORECASE)
@@ -26,7 +27,12 @@ _SEEALL = re.compile(r"@isTest\s*\(([^)]*)\)", re.IGNORECASE)
 _SEEALL_TRUE = re.compile(r"\bSeeAllData\s*=\s*true\b", re.IGNORECASE)
 _ISTEST = re.compile(r"@isTest\b", re.IGNORECASE)
 _TESTMETHOD = re.compile(r"\btestmethod\b", re.IGNORECASE)
-_ASSERT = re.compile(r"\bAssert\s*\.|\bSystem\s*\.\s*assert", re.IGNORECASE)
+# Assert.<method>, System.assert*, or a call whose name starts with "assert".
+# `myAssert(` does not count: the word boundary has to sit before "assert".
+_ASSERT = re.compile(
+    r"\bAssert\s*\.|\bSystem\s*\.\s*assert|\bassert[A-Za-z0-9_]*\s*\(",
+    re.IGNORECASE,
+)
 _DEBUG = re.compile(r"\bSystem\s*\.\s*debug\s*\(", re.IGNORECASE)
 _TRIGGER = re.compile(r"\btrigger\b", re.IGNORECASE)
 _IF = re.compile(r"\bif\s*\(", re.IGNORECASE)
@@ -84,22 +90,26 @@ def soql_indexes(text: str) -> list[int]:
 
 
 def dml_indexes(text: str) -> list[int]:
-    """DML statements. `FOR UPDATE` inside a query is not a statement."""
+    """DML statements and EventBus.publish. `FOR UPDATE` inside a query is not a statement."""
     hits: list[int] = []
     for match in _DML_WORD.finditer(text):
         if _preceded_by(text, match.start(), "for"):
             continue
         hits.append(match.start())
     hits.extend(match.start() for match in _DB_DML.finditer(text))
+    hits.extend(match.start() for match in _EVENT.finditer(text))
     return sorted(set(hits))
 
 
 def soql_in_loops(text: str) -> list[int]:
-    """SOQL inside a loop body. The header of a SOQL for-loop is excluded."""
+    """SOQL in a loop body or condition. The header of a SOQL for-loop is excluded."""
     spans = loops(text)
     protected = [(item.header_start, item.header_end) for item in spans if item.soql_for]
     hits: list[int] = []
     for item in spans:
+        if not item.soql_for:
+            header = text[item.header_start : item.header_end]
+            hits.extend(item.header_start + relative for relative in soql_indexes(header))
         chunk = text[item.body_start : item.body_end]
         for relative in soql_indexes(chunk):
             absolute = item.body_start + relative
@@ -162,7 +172,11 @@ def see_all_data_true(text: str) -> list[int]:
 
 
 def methods_without_assert(text: str) -> list[int]:
-    """@IsTest or testmethod methods whose own body has no assertion."""
+    """@IsTest or testmethod methods whose own body has no assertion call.
+
+    An assertion is `Assert.<method>`, `System.assert*`, or any call whose
+    name starts with `assert` (a helper such as `assertAccount(`).
+    """
     hits: list[int] = []
     for match in _METHOD.finditer(text):
         prefix = _method_prefix(text, match.start())
@@ -296,14 +310,31 @@ def _parse_loop(text: str, match: re.Match[str]) -> Loop | None:
     body = _statement_span(text, close + 1)
     if body is None:
         return None
-    return Loop(paren, close + 1, body[0], body[1], bool(_SOQL.search(header)))
+    return Loop(paren, close + 1, body[0], body[1], _soql_for_header(match, header))
+
+
+def _soql_for_header(match: re.Match[str], header: str) -> bool:
+    """True only for `for (Type name : [SELECT ...])`.
+
+    A while condition and a C-style `for (init; test; step)` are ordinary
+    headers, so a query there is a finding. The semicolon test is safe on
+    cleaned source, where a semicolon inside a string has already been blanked.
+    """
+    return match.re is _FOR and ";" not in header and bool(_SOQL.search(header))
 
 
 def _parse_do(text: str, start: int) -> Loop | None:
     body = _brace_body(text, start + 2)
     if body is None:
         return None
-    return Loop(start, start + 2, body[0], body[1], False)
+    header_start, header_end = start, start + 2
+    after = _skip_space(text, body[1] + 1)
+    if re.match(r"while\b", text[after:], re.IGNORECASE):
+        paren = text.find("(", after)
+        close = matching_paren(text, paren) if paren >= 0 else None
+        if close is not None:
+            header_start, header_end = paren, close + 1
+    return Loop(header_start, header_end, body[0], body[1], False)
 
 
 def _brace_body(text: str, index: int) -> tuple[int, int] | None:

@@ -269,7 +269,7 @@ Logins in the last 30 days whose LoginType is Other Apex API, Partner Product, S
 - **Requires:** apex_classes, apex_triggers
 - **Tags:** apex, bulk
 
-SOQL, SOSL, Database.query, Database.countQuery, Database.getQueryLocator, or Search.query inside a loop body. A SOQL for-loop header is the bulk pattern and is not a finding. Test classes are excluded.
+SOQL, SOSL, Database.query, Database.countQuery, Database.getQueryLocator, or Search.query inside a loop body or a loop condition. A SOQL for-loop header is the bulk pattern and is not a finding. Test classes are excluded.
 
 **Risk.** A query per row consumes the 100 synchronous SOQL limit (200 in async) and fails the transaction once the org has more than a handful of records.
 
@@ -290,7 +290,7 @@ SOQL, SOSL, Database.query, Database.countQuery, Database.getQueryLocator, or Se
 - **Requires:** apex_classes, apex_triggers
 - **Tags:** apex, bulk
 
-insert, update, upsert, delete, undelete, merge, or Database.insert/update/upsert/delete/undelete/merge/convertLead inside a loop body. FOR UPDATE on a query is not DML. Test classes are excluded.
+insert, update, upsert, delete, undelete, merge, Database.insert/update/upsert/delete/undelete/merge/convertLead, or EventBus.publish inside a loop body. FOR UPDATE on a query is not DML. Test classes are excluded.
 
 **Risk.** One DML statement per row hits the 150 DML limit and holds locks longer than a single list DML.
 
@@ -347,7 +347,7 @@ A trigger body that contains SOQL, DML, a loop, an assignment, Trigger.new[0] or
 - **Requires:** apex_classes, apex_triggers
 - **Tags:** apex, bulk
 
-Trigger.new[0] or Trigger.old[0] in a class or trigger. That reads one row and ignores the rest.
+Trigger.new[0] or Trigger.old[0] outside a test class. A Trigger.new.size() == 1 guard does not suppress the finding, because the other rows are still ignored. Test classes are excluded.
 
 **Risk.** A bulk save of more than one row skips every record except the first, so most of the save is unchecked.
 
@@ -365,7 +365,7 @@ Trigger.new[0] or Trigger.old[0] in a class or trigger. That reads one row and i
 - **Requires:** apex_classes, apex_triggers
 - **Tags:** apex
 
-A catch block with no tokens left after comments and string contents are blanked. A comment-only catch is empty. Test classes are included.
+A catch block with no tokens left after comments and string contents are blanked. A comment-only catch is empty. A catch that rethrows is not empty. Test classes are included.
 
 **Risk.** A swallowed exception lets the transaction continue with missing work and no log of the failure.
 
@@ -458,11 +458,11 @@ LengthWithoutComments, or the body length when that field is absent, at or above
 - **Requires:** apex_classes
 - **Tags:** apex, tests
 
-A method marked @IsTest or testmethod whose body contains neither Assert. nor System.assert. A helper in a test class that is not itself a test method is not flagged.
+A method marked @IsTest or testmethod whose body has no assertion. An assertion is Assert.<method>, System.assert*, or a call whose name starts with assert. A helper that is not itself a test method is not flagged.
 
 **Risk.** A test without an assertion can pass while the code under test does nothing.
 
-**Remediation.** Open Setup > Custom Code > Apex Classes. Add Assert.areEqual or System.assert to every test method.
+**Remediation.** Open Setup > Custom Code > Apex Classes. Add Assert.areEqual, System.assert, or a helper whose name starts with assert to every test method.
 
 **References.**
 

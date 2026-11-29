@@ -1059,3 +1059,31 @@ text strip email addresses as well as session ids and bearer tokens.
 - Component API cutoffs in the per-rule tests are 30.0 (medium, the retired
   platform generation) and 45.0 (pass). 31.0 and 44.9 stay low. Version 45.0
   is the maintainability ceiling, not a claim that the component API is retired.
+- A query in a loop condition is a BPA-001 finding. That covers a `while`
+  header, the test clause of a C-style `for (init; test; step)`, and the
+  trailing `while (...)` of a do-while. A SOQL for-loop
+  (`for (Type name : [SELECT ...])`, no semicolon in the header) is not a
+  finding, including when it sits inside another loop. `Database.query` used
+  as that for-each iterator is still a finding: only the bracket form is
+  excluded.
+- `EventBus.publish` inside a loop body counts as DML for BPA-002, with
+  `Database.insert`, `upsert`, `delete`, `merge`, `undelete`, and
+  `convertLead`. `Database.query` stays SOQL. `FOR UPDATE` is not DML.
+  `insert` as part of an identifier such as `insertCount` does not match.
+  DML on a list after the loop does not match.
+- BPA-011 treats a call as an assertion when it is `Assert.<method>`,
+  `System.assert*`, or a call whose name starts with `assert`
+  (`assertAccount(` counts, `myAssert(` does not). The helper itself is not
+  flagged unless it is a test method.
+- `Trigger.new[0]` guarded by `Trigger.new.size() == 1` still fails BPA-005.
+  The guard does not make the index bulk-safe. The same token inside a test
+  class does not fail: BPA-005 does not scan test classes.
+- `@future` calls are matched by method name in the same source. `this.ping(`,
+  `Edge.ping(`, and `self.ping(` all match when `ping` is annotated `@future`
+  in that source. There is no cross-class type resolution.
+- A subflow called from a loop is not a BPF-004 hit. The called flow is
+  judged from its own metadata. The iteration path is `nextValueConnector`
+  only, so a DML element that is reachable solely through the loop's fault
+  connector is not inside the loop. A DML element on the iteration path still
+  counts when that element has its own fault connector. A missing or
+  non-string connector target is skipped.
