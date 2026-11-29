@@ -333,3 +333,29 @@ Read-only, deterministic, and graceful-degradation behaviour won every tie.
 - The golden JSON and Markdown files are a constructed report, not a dump of
   `insecure_org`. The insecure snapshot is still rendered in tests: its SARIF
   is schema-validated, and its HTML is checked for a single script element.
+
+## Phase 3 — scan, diff, and exit codes
+
+- `analyze` still defaults to `console,json`. `scan` defaults to
+  `console,json,html`. Formats are `console`, `json`, `html`, `sarif`, `csv`,
+  and `md`. Names are case-insensitive. Duplicates are ignored.
+- `--out` ending in `.json`, `.html`, `.htm`, `.sarif`, `.csv`, `.md`, or
+  `.markdown` is one file, and that format must be the only file format
+  (console may be included). Any other path is a directory of
+  `report.json`, `report.html`, `report.sarif`, `report.csv`, and `report.md`.
+  `scan --out` is always a directory. When the only format is `console`,
+  `--out` is not used.
+- The default scan directory is `./sfsec-report-<orgid>-<timestamp>`. The org
+  id keeps letters and digits, or `unknown`. The timestamp is `collected_at`
+  with every character except digits, `T`, and `Z` removed.
+- `--save-snapshot` is the default and writes `snapshot.json` in that
+  directory at mode `0600`. `--no-save-snapshot` skips the file.
+- `scan` does not take `--strict`. A dataset that errors is stored on the
+  snapshot and the report still finishes. Exit 3 stays on `collect --strict`.
+  Exit 0 and 1 follow `--fail-on` / `--fail-on-new`. Exit 2 is usage, auth,
+  config, or a report file that is not JSON or does not match the report model.
+- `--fail-on-new` without `--baseline` is rejected before any network call.
+- `sfsec diff OLD NEW` treats NEW as the current report and OLD as the
+  baseline. It prints the fingerprint diff and exits 0. It does not apply
+  `--fail-on`. `--debug` and `--quiet` stay on the top-level group, so they
+  apply to `scan`.

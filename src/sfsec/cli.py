@@ -1,7 +1,8 @@
-"""sfsec command line. collect, analyze, doctor, rules, and version."""
+"""sfsec command line. scan, collect, analyze, doctor, rules, diff, and version."""
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Callable, Mapping
 from functools import wraps
@@ -15,8 +16,9 @@ from sfsec.client.http import SalesforceClient, negotiate_api_version
 from sfsec.collect.collector import collect_snapshot
 from sfsec.collect.doctor import run_doctor
 from sfsec.collect.registry import permission_map
-from sfsec.config import load_config
-from sfsec.engine.models import Severity
+from sfsec.config import Config, load_config
+from sfsec.engine.baseline import diff_reports
+from sfsec.engine.models import Report, Severity
 from sfsec.engine.registry import all_rules, get_rule
 from sfsec.engine.runner import analyze, exit_code_for
 from sfsec.errors import (
@@ -28,13 +30,29 @@ from sfsec.errors import (
 )
 from sfsec.logging import configure_logging
 from sfsec.report.console import render_console
+from sfsec.report.csv_report import report_to_csv
+from sfsec.report.diff_report import diff_to_json, render_diff_console
+from sfsec.report.html_report import report_to_html
 from sfsec.report.json_report import load_report, report_to_json
+from sfsec.report.markdown_report import report_to_markdown
+from sfsec.report.sarif_report import report_to_sarif
 from sfsec.rules import load_rules
 from sfsec.rules.catalogue import render_rules_markdown
-from sfsec.snapshot import load_snapshot, write_private_text, write_snapshot
+from sfsec.snapshot import Snapshot, load_snapshot, write_private_text, write_snapshot
 from sfsec.version import __version__
 
-PHASE1_FORMATS = frozenset({"console", "json"})
+_EXTENSIONS = {"json": ".json", "html": ".html", "sarif": ".sarif", "csv": ".csv", "md": ".md"}
+_SUFFIX_FORMAT = {extension: name for name, extension in _EXTENSIONS.items()}
+_SUFFIX_FORMAT[".htm"] = "html"
+_SUFFIX_FORMAT[".markdown"] = "md"
+_FORMATS = ("console", "json", "html", "sarif", "csv", "md")
+_RENDERERS: dict[str, Callable[[Report], str]] = {
+    "json": report_to_json,
+    "html": report_to_html,
+    "sarif": report_to_sarif,
+    "csv": report_to_csv,
+    "md": report_to_markdown,
+}
 F = TypeVar("F", bound=Callable[..., Any])
 
 
@@ -83,6 +101,107 @@ def version_command() -> None:
     click.echo(f"sfsec {__version__}")
 
 
+@cli.command("scan")
+@click.option("--target-org", default=None)
+@click.option("--instance-url", default=None)
+@click.option("--access-token-stdin", is_flag=True)
+@click.option(
+    "--out",
+    "out_path",
+    default=None,
+    type=click.Path(),
+    help="Directory. Default: ./sfsec-report-<orgid>-<timestamp>.",
+)
+@click.option("--format", "formats", default="console,json,html", show_default=True)
+@click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False))
+@click.option("--fail-on", type=click.Choice(["critical", "high", "medium", "low", "info"]))
+@click.option("--fail-on-new", is_flag=True, help="Fail only findings that are new versus --baseline.")
+@click.option("--baseline", type=click.Path(exists=True, dir_okay=False))
+@click.option("--save-snapshot/--no-save-snapshot", default=True, show_default=True)
+@click.option("--no-source", is_flag=True, help="Skip Apex, Visualforce, Aura, and LWC bodies.")
+@click.option("--redact-pii", is_flag=True, help="Replace usernames, emails, names, and IP addresses.")
+@click.option("--api-version", default="62.0", show_default=True)
+@click.option("--concurrency", default=4, show_default=True, type=int)
+@click.option("--only", multiple=True, help="Rule id or category to run. Repeatable.")
+@click.option("--skip", multiple=True, help="Rule id or category to skip. Repeatable.")
+@click.option("--max-records", default=50000, show_default=True, type=int)
+@click.option("--force", is_flag=True, help="Collect even when daily API requests remaining are under 500.")
+@click.pass_context
+@_guard
+def scan_command(
+    ctx: click.Context,
+    target_org: str | None,
+    instance_url: str | None,
+    access_token_stdin: bool,
+    out_path: str | None,
+    formats: str,
+    config_path: str | None,
+    fail_on: str | None,
+    fail_on_new: bool,
+    baseline: str | None,
+    save_snapshot: bool,
+    no_source: bool,
+    redact_pii: bool,
+    api_version: str,
+    concurrency: int,
+    only: tuple[str, ...],
+    skip: tuple[str, ...],
+    max_records: int,
+    force: bool,
+) -> None:
+    """Collect a snapshot and analyse it. Writes reports under --out."""
+    chosen = _parse_formats(formats)
+    if fail_on_new and not baseline:
+        raise ConfigError("--fail-on-new requires --baseline")
+    _check_limits(concurrency, max_records)
+    if out_path is not None:
+        _reject_scan_file(Path(out_path))
+    config = load_config(config_path)
+    credentials, client = _connect(
+        {
+            "target_org": target_org,
+            "instance_url": instance_url,
+            "access_token_stdin": access_token_stdin,
+            "api_version": api_version,
+        }
+    )
+    try:
+        snapshot = collect_snapshot(
+            client,
+            credentials,
+            max_records=max_records,
+            include_source=not no_source,
+            redact_pii=redact_pii,
+            concurrency=concurrency,
+            force=force,
+        )
+    finally:
+        client.close()
+    destination = Path(out_path) if out_path is not None else _default_report_dir(snapshot)
+    if save_snapshot:
+        write_snapshot(destination / "snapshot.json", snapshot)
+    previous = load_report(baseline) if baseline else None
+    report = analyze(
+        snapshot,
+        config,
+        only=only,
+        skip=skip,
+        debug=bool(ctx.obj["debug"]),
+        dataset_permissions=permission_map(),
+        baseline=previous,
+    )
+    _emit(
+        ctx,
+        report,
+        chosen,
+        out_path=None,
+        directory=destination,
+        config=config,
+        fail_on=fail_on,
+        fail_on_new=fail_on_new,
+    )
+
+
 @cli.command("collect")
 @click.option("--target-org", default=None)
 @click.option("--instance-url", default=None)
@@ -99,10 +218,7 @@ def version_command() -> None:
 @_guard
 def collect_command(ctx: click.Context, **options: Any) -> None:
     """Collect a snapshot. The client cannot send write requests."""
-    if options["concurrency"] < 1:
-        raise ConfigError("--concurrency must be at least 1")
-    if options["max_records"] < 1:
-        raise ConfigError("--max-records must be at least 1")
+    _check_limits(options["concurrency"], options["max_records"])
     credentials, client = _connect(options)
     try:
         snapshot = collect_snapshot(
@@ -156,18 +272,16 @@ def analyze_command(ctx: click.Context, **options: Any) -> None:
         dataset_permissions=permission_map(),
         baseline=baseline,
     )
-    written: list[str] = []
-    if "json" in chosen:
-        destination = _json_destination(options["out_path"])
-        write_private_text(destination, report_to_json(report))
-        written.append(str(destination))
-    if "console" in chosen:
-        render_console(report, quiet=bool(ctx.obj["quiet"]), paths=written)
-    elif written and not ctx.obj["quiet"]:
-        for path in written:
-            click.echo(f"wrote {path}")
-    threshold = Severity(options["fail_on"]) if options["fail_on"] else config.fail_on
-    raise SystemExit(exit_code_for(report, fail_on=threshold, fail_on_new=bool(options["fail_on_new"])))
+    _emit(
+        ctx,
+        report,
+        chosen,
+        out_path=options["out_path"],
+        directory=None,
+        config=config,
+        fail_on=options["fail_on"],
+        fail_on_new=bool(options["fail_on_new"]),
+    )
 
 
 @cli.command("doctor")
@@ -240,6 +354,20 @@ def rules_show(rule_id: str) -> None:
         click.echo(f"  {reference}")
 
 
+@cli.command("diff")
+@click.argument("old_report", type=click.Path(exists=True, dir_okay=False))
+@click.argument("new_report", type=click.Path(exists=True, dir_okay=False))
+@click.option("--format", "fmt", type=click.Choice(["console", "json"]), default="console", show_default=True)
+@_guard
+def diff_command(old_report: str, new_report: str, fmt: str) -> None:
+    """Compare two reports by fingerprint. OLD is the baseline, NEW is the current run."""
+    diff = diff_reports(load_report(new_report), load_report(old_report))
+    if fmt == "json":
+        click.echo(diff_to_json(diff), nl=False)
+        return
+    click.echo(render_diff_console(diff), nl=False)
+
+
 def _connect(options: Mapping[str, Any]) -> tuple[Credentials, SalesforceClient]:
     credentials = resolve_credentials(
         target_org=options.get("target_org"),
@@ -266,19 +394,92 @@ def _parse_formats(value: str) -> list[str]:
     parts = [part.strip().lower() for part in value.split(",") if part.strip()]
     if not parts:
         raise ConfigError("pass at least one format")
-    unknown = [part for part in parts if part not in PHASE1_FORMATS]
+    unknown = [part for part in parts if part not in _FORMATS]
     if unknown:
-        raise ConfigError("unsupported format: " + ", ".join(unknown) + ". This build supports console and json.")
-    return parts
+        known = ", ".join(_FORMATS)
+        raise ConfigError(f"unsupported format: {', '.join(unknown)}. Supported formats: {known}.")
+    chosen: list[str] = []
+    for part in parts:
+        if part not in chosen:
+            chosen.append(part)
+    return chosen
 
 
-def _json_destination(out_path: str | None) -> Path:
+def _check_limits(concurrency: int, max_records: int) -> None:
+    if concurrency < 1:
+        raise ConfigError("--concurrency must be at least 1")
+    if max_records < 1:
+        raise ConfigError("--max-records must be at least 1")
+
+
+def _reject_scan_file(path: Path) -> None:
+    if path.suffix.lower() in _SUFFIX_FORMAT:
+        raise ConfigError("scan --out must be a directory, not a report file")
+    if path.exists() and not path.is_dir():
+        raise ConfigError(f"scan --out {path} exists and is not a directory")
+
+
+def _default_report_dir(snapshot: Snapshot) -> Path:
+    org = re.sub(r"[^A-Za-z0-9]", "", snapshot.meta.org.id or "") or "unknown"
+    stamp = re.sub(r"[^0-9TZ]", "", snapshot.meta.collected_at or "") or "unknown"
+    return Path(f"sfsec-report-{org}-{stamp}")
+
+
+def _emit(
+    ctx: click.Context,
+    report: Report,
+    formats: list[str],
+    *,
+    out_path: str | None,
+    directory: Path | None,
+    config: Config,
+    fail_on: str | None,
+    fail_on_new: bool,
+) -> None:
+    written = _write_reports(report, formats, out_path, directory=directory)
+    if "console" in formats:
+        render_console(report, quiet=bool(ctx.obj["quiet"]), paths=written)
+    elif written and not ctx.obj["quiet"]:
+        for path in written:
+            click.echo(f"wrote {path}")
+    threshold = Severity(fail_on) if fail_on else config.fail_on
+    raise SystemExit(exit_code_for(report, fail_on=threshold, fail_on_new=fail_on_new))
+
+
+def _write_reports(
+    report: Report,
+    formats: list[str],
+    out_path: str | None,
+    *,
+    directory: Path | None,
+) -> list[str]:
+    file_formats = [fmt for fmt in formats if fmt != "console"]
+    if not file_formats:
+        return []
+    if directory is not None:
+        destinations = [(fmt, directory / f"report{_EXTENSIONS[fmt]}") for fmt in file_formats]
+    else:
+        destinations = _destinations(file_formats, out_path)
+    written: list[str] = []
+    for fmt, path in destinations:
+        write_private_text(path, _RENDERERS[fmt](report))
+        written.append(str(path))
+    return written
+
+
+def _destinations(file_formats: list[str], out_path: str | None) -> list[tuple[str, Path]]:
     if out_path is None:
-        return Path("report.json")
+        return [(fmt, Path(f"report{_EXTENSIONS[fmt]}")) for fmt in file_formats]
     path = Path(out_path)
-    if out_path.endswith(".json"):
-        return path
-    return path / "report.json"
+    expected = _SUFFIX_FORMAT.get(path.suffix.lower())
+    if expected is not None:
+        if file_formats != [expected]:
+            raise ConfigError(
+                f"{path.name} is a single {expected} file. "
+                "Pass a directory when writing more than one report, or only that format."
+            )
+        return [(expected, path)]
+    return [(fmt, path / f"report{_EXTENSIONS[fmt]}") for fmt in file_formats]
 
 
 def _status_counts(datasets: Mapping[str, Any]) -> dict[str, int]:

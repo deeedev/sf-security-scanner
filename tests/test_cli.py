@@ -9,11 +9,11 @@ import httpx
 import pytest
 import respx
 from click.testing import CliRunner
-from tests.conftest import session_token
-from tests.fake_org import INSTANCE, FakeOrg
 
 from sfsec.cli import cli
 from sfsec.report.json_report import load_report
+from tests.conftest import session_token
+from tests.fake_org import INSTANCE, FakeOrg
 
 ROOT = Path(__file__).parent / "fixtures" / "snapshots"
 RUNNER = CliRunner()
@@ -139,8 +139,11 @@ def test_collect_strict_exits_3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_unsupported_format_is_usage() -> None:
-    result = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", "html"])
+    result = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", "xml"])
     assert result.exit_code == 2
+    assert "Supported formats" in result.output or "Supported formats" in result.stderr
+    empty = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", ","])
+    assert empty.exit_code == 2
 
 
 def test_auth_token_never_printed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -156,3 +159,207 @@ def test_auth_token_never_printed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 2
     assert token not in result.output
     assert token not in result.stderr
+
+
+_SCAN_FLAGS = (
+    "--target-org",
+    "--instance-url",
+    "--access-token-stdin",
+    "--out",
+    "--format",
+    "--config",
+    "--fail-on",
+    "--fail-on-new",
+    "--baseline",
+    "--save-snapshot",
+    "--no-save-snapshot",
+    "--no-source",
+    "--redact-pii",
+    "--api-version",
+    "--concurrency",
+    "--only",
+    "--skip",
+    "--max-records",
+    "--force",
+)
+
+
+def test_scan_and_diff_help_list_the_phase_3_flags() -> None:
+    root = RUNNER.invoke(cli, ["--help"])
+    assert root.exit_code == 0
+    assert "--debug" in root.output
+    assert "--quiet" in root.output
+    scan = RUNNER.invoke(cli, ["scan", "--help"])
+    assert scan.exit_code == 0
+    for flag in _SCAN_FLAGS:
+        assert flag in scan.output
+    diff = RUNNER.invoke(cli, ["diff", "--help"])
+    assert diff.exit_code == 0
+    assert "--format" in diff.output
+    assert "console" in diff.output
+    assert "json" in diff.output
+
+
+def test_analyze_writes_every_report_format(tmp_path: Path) -> None:
+    destination = tmp_path / "out"
+    result = RUNNER.invoke(
+        cli,
+        [
+            "analyze",
+            str(ROOT / "script_class.json"),
+            "--format",
+            "json,html,sarif,csv,md",
+            "--out",
+            str(destination),
+            "--fail-on",
+            "info",
+        ],
+    )
+    assert result.exit_code == 1, result.output
+    for name in ("report.json", "report.html", "report.sarif", "report.csv", "report.md"):
+        path = destination / name
+        assert path.is_file()
+        assert path.stat().st_mode & 0o777 == 0o600
+    html = (destination / "report.html").read_text(encoding="utf-8")
+    assert html.count("<script>") == 1
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    single = tmp_path / "one.json"
+    one = RUNNER.invoke(
+        cli,
+        ["analyze", str(ROOT / "hardened_org.json"), "--format", "json", "--out", str(single)],
+    )
+    assert one.exit_code == 0
+    assert single.is_file()
+    mixed = RUNNER.invoke(
+        cli,
+        ["analyze", str(ROOT / "hardened_org.json"), "--format", "json,html", "--out", str(single)],
+    )
+    assert mixed.exit_code == 2
+
+
+def test_diff_and_a_bad_report(tmp_path: Path) -> None:
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    wrote_old = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", "json", "--out", str(old)])
+    wrote_new = RUNNER.invoke(cli, ["analyze", str(ROOT / "insecure_org.json"), "--format", "json", "--out", str(new)])
+    assert wrote_old.exit_code == 0
+    assert wrote_new.exit_code == 1
+    same = RUNNER.invoke(cli, ["diff", str(old), str(old)])
+    assert same.exit_code == 0
+    assert "new: 0" in same.output
+    assert "resolved: 0" in same.output
+    drifted = RUNNER.invoke(cli, ["diff", str(old), str(new), "--format", "json"])
+    assert drifted.exit_code == 0
+    payload = json.loads(drifted.output)
+    assert payload["new"]
+    assert payload["unchanged_count"] >= 0
+    bad = tmp_path / "bad.json"
+    bad.write_text("{", encoding="utf-8")
+    broken = RUNNER.invoke(cli, ["diff", str(bad), str(old)])
+    assert broken.exit_code == 2
+    listed = tmp_path / "list.json"
+    listed.write_text("[]\n", encoding="utf-8")
+    not_object = RUNNER.invoke(cli, ["diff", str(listed), str(old)])
+    assert not_object.exit_code == 2
+    empty_object = tmp_path / "empty.json"
+    empty_object.write_text("{}\n", encoding="utf-8")
+    baseline = RUNNER.invoke(
+        cli,
+        ["analyze", str(ROOT / "hardened_org.json"), "--baseline", str(empty_object), "--format", "console"],
+    )
+    assert baseline.exit_code == 2
+
+
+def test_scan_collects_and_writes_reports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SFSEC_ACCESS_TOKEN", session_token())
+    destination = tmp_path / "scan-out"
+    org = FakeOrg()
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
+        result = RUNNER.invoke(
+            cli,
+            [
+                "--quiet",
+                "scan",
+                "--instance-url",
+                INSTANCE,
+                "--api-version",
+                "62.0",
+                "--concurrency",
+                "2",
+                "--max-records",
+                "1000",
+                "--force",
+                "--no-source",
+                "--redact-pii",
+                "--format",
+                "console,json,html",
+                "--out",
+                str(destination),
+                "--fail-on",
+                "critical",
+                "--only",
+                "HC-001",
+                "--skip",
+                "CODE-001",
+            ],
+        )
+    assert result.exit_code == 0, result.output + result.stderr
+    assert result.output.strip().startswith("score=")
+    assert "\n" not in result.output.strip()
+    snapshot = json.loads((destination / "snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["meta"]["options"]["include_source"] is False
+    assert snapshot["meta"]["options"]["redact_pii"] is True
+    report = json.loads((destination / "report.json").read_text(encoding="utf-8"))
+    assert [item["rule_id"] for item in report["results"]] == ["HC-001"]
+    assert (destination / "report.html").is_file()
+    assert (destination / "report.json").stat().st_mode & 0o777 == 0o600
+    bare = RUNNER.invoke(cli, ["scan", "--fail-on-new", "--format", "console"])
+    assert bare.exit_code == 2
+    rejected = RUNNER.invoke(
+        cli,
+        ["scan", "--instance-url", INSTANCE, "--out", str(tmp_path / "report.json"), "--format", "json"],
+    )
+    assert rejected.exit_code == 2
+    limits = RUNNER.invoke(
+        cli, ["scan", "--instance-url", INSTANCE, "--concurrency", "0", "--out", str(tmp_path / "x")]
+    )
+    assert limits.exit_code == 2
+
+
+def test_scan_default_directory_and_no_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SFSEC_ACCESS_TOKEN", session_token())
+    monkeypatch.chdir(tmp_path)
+    org = FakeOrg()
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
+        saved = RUNNER.invoke(
+            cli,
+            ["scan", "--instance-url", INSTANCE, "--format", "json", "--only", "HC-001"],
+        )
+    assert saved.exit_code in {0, 1}, saved.output
+    created = list(tmp_path.glob("sfsec-report-00DFAKEORG001-*"))
+    assert len(created) == 1
+    assert (created[0] / "snapshot.json").is_file()
+    assert (created[0] / "report.json").is_file()
+    skipped = tmp_path / "nosnap"
+    with respx.mock(assert_all_called=False) as router:
+        router.route(url__startswith=INSTANCE).mock(side_effect=org.handle)
+        hidden = RUNNER.invoke(
+            cli,
+            [
+                "scan",
+                "--instance-url",
+                INSTANCE,
+                "--format",
+                "json",
+                "--no-save-snapshot",
+                "--only",
+                "HC-001",
+                "--out",
+                str(skipped),
+            ],
+        )
+    assert hidden.exit_code in {0, 1}, hidden.output
+    assert (skipped / "report.json").is_file()
+    assert not (skipped / "snapshot.json").exists()
