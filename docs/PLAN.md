@@ -486,9 +486,11 @@ From `security_settings.passwordPolicies`.
   (Public Read/Write) on sensitive objects. medium.
 - **SHARE-003** Custom objects with ExternalSharingModel != Private. medium (high if any
   active site).
-- **SHARE-004** Sharing rules shared to guest users (`sharedTo.guestUser`) critical; to
-  `allPartnerUsers`/`allCustomerPortalUsers` medium; to `allInternalUsers` with
-  `accessLevel` Edit on sensitive objects low.
+- **SHARE-004** Sharing rules. A guest user sharing rule with no criteria shares every
+  record of that object and is critical. Guest sharing above Read is high. A criteria-based
+  Read rule on a sensitive object is medium. A criteria-based Read rule on any other object
+  is not a finding. `allPartnerUsers` or `allCustomerPortalUsers` is medium. `allInternalUsers`
+  with Edit on a sensitive object is low. The rule's declared severity is critical.
 
 ### GUEST — Experience Cloud / Sites guest access
 Guest permission sets = profile-owned permission sets whose `Profile.UserType = 'Guest'`
@@ -498,15 +500,20 @@ site is Active or any network is Live, Active, or under construction. An inactiv
 guest user does not count. A permission set nobody holds is not a finding.
 - **GUEST-001** Inventory of active sites/networks with guest access. info (always emits
   when any are active, gives context for the rest).
-- **GUEST-002** Guest object permissions: Read on a sensitive object high;
-  Create/Edit/Delete on any object critical; ViewAllRecords/ModifyAllRecords on any object
-  critical. One finding per (guest permset, object).
+- **GUEST-002** Guest object permissions, one finding per guest permission set and object.
+  Read on an object outside `sensitive_objects` is not a finding. Create on such an object
+  is not a finding. Read or Create on a sensitive object is medium. Edit or Delete is high.
+  View All Records or Modify All Records is critical. The rule's declared severity stays
+  high, so the category deduction cap uses the high weight. A critical finding still caps
+  the overall score at 49.
 - **GUEST-003** Guest profile with API Enabled (`PermissionsApiEnabled`). high.
 - **GUEST-004** Guest with ViewAllUsers, ViewAllData, ModifyAllData, or "View All
   Lookup Record Names" style permissions found on describe. critical.
-- **GUEST-005** Apex classes granted to a guest profile (SetupEntityAccess) that are
-  `without sharing` (critical) or have `@AuraEnabled`/`@RemoteAction` methods without
-  `with sharing`/`inherited sharing` (high). Cross-references the Apex analyzer.
+- **GUEST-005** Apex classes granted to a guest profile (SetupEntityAccess). `without sharing`
+  is critical. An `@AuraEnabled` or `@RemoteAction` method without `with sharing` or
+  `inherited sharing` is high. A class that declares either keyword is not a finding,
+  including one the site calls from a Lightning component. The class body is cleaned before
+  the sharing keyword is read. The rule's declared severity is critical.
 - **GUEST-006** Guest field permissions: count of readable fields on sensitive objects,
   list PII-looking fields (Email, Phone, MobilePhone, Birthdate, SSN-like custom names).
   medium.
@@ -515,6 +522,14 @@ guest user does not count. A permission set nobody holds is not a finding.
   Only for fields that exist on describe.
 - **GUEST-008** Flows runnable by guest profiles (SetupEntityAccess FlowDefinition).
   medium (inventory + review).
+- **GUEST-009** Visualforce pages granted to a guest profile. A controller or extension
+  that is `without sharing` is critical. An `@AuraEnabled` or `@RemoteAction` method
+  without `with sharing` or `inherited sharing` is high. A class that declares either
+  keyword is not a finding. A page with no controller or extension is not a finding.
+  The platform login and error pages are ignored. A Visualforce controller does not need
+  Enabled Apex Class Access, so GUEST-005 does not see it. The check reads the page grant
+  and the class body already in the snapshot. It does not request the site. The rule's
+  declared severity is critical.
 
 ### INTEG — Integrations, connected apps, certificates, packages
 - **INTEG-001** Connected apps where all users may self-authorize
@@ -695,11 +710,16 @@ only the summary line.
 
 ## 11. CI, packaging, docs
 
-- `.github/workflows/ci.yml`: matrix 3.10–3.13 on ubuntu; steps: install `.[dev]`, ruff,
+- `.github/workflows/ci.yml`: matrix 3.10–3.14 on ubuntu; steps: install `.[dev]`, ruff,
   mypy, pytest with coverage. A second job builds the wheel and runs `sfsec version` and
   `sfsec analyze tests/fixtures/snapshots/insecure_org.json --format json,sarif --out
   /tmp/x` and uploads the SARIF to GitHub code scanning only on push to main (use
-  `github/codeql-action/upload-sarif`, `continue-on-error: true`).
+  `github/codeql-action/upload-sarif`, `continue-on-error: true`). The `upload-sarif`
+  job is `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`.
+- `.github/workflows/publish.yml`: on a tag `vX.Y.Z` that matches `sfsec version`,
+  build that same wheel and upload it to PyPI. A trusted publisher (OIDC, environment
+  `pypi`) is used when `PYPI_API_TOKEN` is unset. That secret is used when it is set.
+  The workflow does not run on a branch push, and pushing the workflow does not publish.
 - `README.md`: what it does, install (`pipx install .`), quick start with `sf` CLI auth,
   required permissions summary, CI usage example (GitHub Actions snippet using
   `SFDX_AUTH_URL` secret → `sf org login sfdx-url` → `sfsec scan --fail-on high
@@ -720,8 +740,7 @@ only the summary line.
 
 - Dev Hub alias: **`DeveloperSF`** (already authenticated in the local `sf` CLI).
   Scratch org alias: **`sfsec-scratch`**, duration 7 days. This is the **only** org the
-  build may connect to. Never run any command against other aliases
-  (`GovTech Assignment`, `sfDeveloper`, `partialSB`, `Agentforce1`, `SimplyGo Org`) and
+  build may connect to. Never run any command against any other alias, and
   never change the default org (`--target-org` explicitly on every command).
 - `testorg/` is an SFDX project:
   - `config/project-scratch-def.json`: Developer edition, features `Communities`,

@@ -144,6 +144,17 @@ is gitignored. The default org was not changed.
 Rules that did not fail on either org are validated by the insecure and
 hardened fixtures and by `docs/LIVE_TESTING_GUIDE.md`.
 
+The GUEST-002 and SHARE-004 rows are that scan, which ran before guest
+least-privilege scoring. Read or Create on a sensitive object is medium.
+Edit or Delete is high. View All Records or Modify All Records is critical.
+A guest sharing rule with no criteria is critical. A criteria-based Read
+rule on a sensitive object is medium, and the same Read rule on any other
+object is not a finding. GUEST-005 is unchanged: `without sharing` is
+critical, and an `@AuraEnabled` or `@RemoteAction` method without
+`with sharing` or `inherited sharing` is high. GUEST-009, added after this
+scan, uses that same split for a Visualforce controller granted only
+through the page.
+
 | Rule | Scratch expected | Scratch actual | Exp expected | Exp actual | Note |
 | --- | --- | --- | --- | --- | --- |
 | AUTH-002 | FAIL x1 (top critical) | FAIL x1 (top critical) | FAIL x1 (top critical) | FAIL x1 (top critical) | Same MFA dataset. An admin without a method is the top severity. |
