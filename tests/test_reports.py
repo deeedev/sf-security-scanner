@@ -45,6 +45,41 @@ def _html_script(html: str) -> str:
     return match.group(1)
 
 
+def test_practices_only_report_omits_the_security_score() -> None:
+    snapshot = load_snapshot(ROOT / "fixtures" / "snapshots" / "insecure_org.json")
+    report = analyze(snapshot, now=WHEN, generated_at=GENERATED, modules=["practices"])
+    assert report.score is None
+    assert report.summary is None
+    payload = json.loads(report_to_json(report))
+    assert payload["score"] is None
+    assert payload["summary"] is None
+    assert "security" not in payload["modules"]
+    health = payload["modules"]["practices"]["score"]["overall"]
+    assert health < 100
+    markdown = report_to_markdown(report)
+    assert markdown.startswith("# sfsec platform health report\n")
+    assert "| Score |" not in markdown
+    assert "| Coverage |" not in markdown
+    assert "| Platform Health |" in markdown
+    html = report_to_html(report)
+    assert "Security category scores" not in html
+    assert '<span class="muted">Security</span>' not in html
+    assert 'id="categories"' not in html
+    assert "Platform Health" in html
+    assert f'aria-label="Platform Health {health} out of 100' in html
+    shown = io.StringIO()
+    render_console(report, stream=shown)
+    assert "score:" not in shown.getvalue()
+    assert "platform health:" in shown.getvalue()
+    quiet = io.StringIO()
+    render_console(report, quiet=True, stream=quiet)
+    line = quiet.getvalue().strip()
+    assert line.startswith(f"health={health} ")
+    assert "score=" not in line
+    properties = _sarif(report)["runs"][0]["properties"]
+    assert properties == {}
+
+
 def test_json_and_markdown_match_golden_files() -> None:
     report = sample_report()
     assert report_to_json(report) == (GOLDEN / "sample-report.json").read_text(encoding="utf-8")

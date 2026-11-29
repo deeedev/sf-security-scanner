@@ -78,9 +78,11 @@ def _context(report: Report) -> dict[str, Any]:
     counts = _counts(report)
     total = sum(counts.values())
     findings = [_finding(finding) for finding in _fail_findings(report)]
+    security = report.score
+    health = report.modules.get("practices")
     categories = [
         {"name": name, "score": score, "grade": grade_for(score)}
-        for name, score in sorted(report.score.by_category.items())
+        for name, score in sorted(security.by_category.items() if security is not None else [])
     ]
     if meta.org_is_sandbox is True:
         sandbox = "sandbox"
@@ -88,6 +90,14 @@ def _context(report: Report) -> dict[str, Any]:
         sandbox = "production"
     else:
         sandbox = "unknown"
+    dial_filled, dial_gap = _dial(security.overall) if security is not None else ("0.00", "0.00")
+    health_filled, health_gap = _dial(health.score.overall) if health is not None else ("0.00", "0.00")
+    if security is not None:
+        coverage = security.coverage
+    elif health is not None:
+        coverage = health.score.coverage
+    else:
+        coverage = None
     return {
         "csp_hash": _csp_hash(FILTER_SCRIPT),
         "style_hash": _csp_hash(_style_text()),
@@ -102,20 +112,21 @@ def _context(report: Report) -> dict[str, Any]:
         "collected_at": meta.collected_at or "-",
         "generated_at": meta.generated_at,
         "tool_version": meta.tool_version,
-        "score": report.score.overall,
-        "grade": report.score.grade,
-        "health_score": report.modules["practices"].score.overall if "practices" in report.modules else None,
-        "health_grade": report.modules["practices"].score.grade if "practices" in report.modules else None,
+        "show_security": security is not None,
+        "score": security.overall if security is not None else None,
+        "grade": security.grade if security is not None else None,
+        "health_score": health.score.overall if health is not None else None,
+        "health_grade": health.score.grade if health is not None else None,
         "health_categories": [
             {"name": name, "score": score, "grade": grade_for(score)}
-            for name, score in sorted(
-                report.modules["practices"].score.by_category.items() if "practices" in report.modules else []
-            )
+            for name, score in sorted(health.score.by_category.items() if health is not None else [])
         ],
-        "dial_filled": f"{_DIAL_CIRCUMFERENCE * (min(100, max(0, report.score.overall)) / 100):.2f}",
-        "dial_gap": f"{_DIAL_CIRCUMFERENCE * (1 - min(100, max(0, report.score.overall)) / 100):.2f}",
-        "coverage_label": f"{report.score.coverage:.0%}",
-        "coverage_low": report.score.coverage < 0.70,
+        "dial_filled": dial_filled,
+        "dial_gap": dial_gap,
+        "health_dial_filled": health_filled,
+        "health_dial_gap": health_gap,
+        "coverage_label": f"{coverage:.0%}" if coverage is not None else None,
+        "coverage_low": coverage is not None and coverage < 0.70,
         "severities": [
             {
                 "name": name,
@@ -197,8 +208,13 @@ def _diff_item(item: Any) -> dict[str, str]:
     }
 
 
+def _dial(overall: int) -> tuple[str, str]:
+    ratio = min(100, max(0, overall)) / 100
+    return f"{_DIAL_CIRCUMFERENCE * ratio:.2f}", f"{_DIAL_CIRCUMFERENCE * (1 - ratio):.2f}"
+
+
 def _counts(report: Report) -> dict[str, int]:
-    raw = report.summary.get("findings", {})
+    raw = report.active_summary().get("findings", {})
     counts = {name: 0 for name in _SEVERITIES}
     if isinstance(raw, dict):
         for name in _SEVERITIES:

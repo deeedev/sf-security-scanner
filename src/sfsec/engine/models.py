@@ -160,7 +160,7 @@ class ReportMeta(BaseModel):
 
 
 class ModuleScore(BaseModel):
-    """One module's score. Top-level Report.score stays the security score."""
+    """One module's score. Report.score repeats the security score when that module ran."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -175,12 +175,21 @@ class Report(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     meta: ReportMeta
-    score: Score
-    summary: dict[str, Any]
+    score: Score | None = None
+    summary: dict[str, Any] | None = None
     results: list[RuleResult]
     warnings: list[str] = Field(default_factory=list)
     diff: Diff | None = None
     modules: dict[str, ModuleScore] = Field(default_factory=dict)
+
+    def active_summary(self) -> dict[str, Any]:
+        """Security counts when security ran. The practices counts when it did not."""
+        if self.summary is not None:
+            return self.summary
+        health = self.modules.get("practices")
+        if health is not None:
+            return health.summary
+        return {}
 
 
 def finding_fingerprint(rule_id: str, affected_ids: list[str]) -> str:

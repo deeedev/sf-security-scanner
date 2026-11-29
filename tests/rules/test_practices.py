@@ -17,10 +17,13 @@ def test_practices_score_does_not_change_the_security_score() -> None:
     both = analyze(snapshot, now=WHEN, generated_at=GENERATED)
     security = analyze(snapshot, now=WHEN, generated_at=GENERATED, modules=["security"])
     practices = analyze(snapshot, now=WHEN, generated_at=GENERATED, modules=["practices"])
+    assert both.score is not None and security.score is not None
     assert both.score.overall == security.score.overall
     assert both.modules["security"].score.overall == security.score.overall
     assert both.modules["practices"].label == "Platform Health"
-    assert practices.score.overall == 100
+    assert practices.score is None
+    assert practices.summary is None
+    assert practices.modules["practices"].score.overall < 100
     assert "practices" not in security.modules
     assert all(result.rule_id.split("-", 1)[0] in _PREFIXES for result in practices.results)
     assert all(result.status == Status.FAIL for result in practices.results)

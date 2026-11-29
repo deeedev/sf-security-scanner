@@ -235,10 +235,10 @@ Every key is optional. Unknown keys are an error.
 
 ## Modules
 
-A scan runs two modules. Security is the existing catalogue and is the
-score printed as `score=` on the quiet line. Platform Health is a separate
-score, printed as `health=` on that same line, and it does not change the
-security grade.
+A scan runs two modules. Security is the existing catalogue. When it ran,
+the quiet line prints it as `score=` and appends `health=` for Platform
+Health. A practices-only run prints `health=` and leaves the top-level JSON
+`score` null. Platform Health does not change the security grade.
 
 ```bash
 sfsec analyze snapshot.json --modules security

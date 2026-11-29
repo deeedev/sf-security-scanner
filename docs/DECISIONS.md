@@ -1087,3 +1087,11 @@ text strip email addresses as well as session ids and bearer tokens.
   connector is not inside the loop. A DML element on the iteration path still
   counts when that element has its own fault connector. A missing or
   non-string connector target is skipped.
+- The top-level `score` and `summary` are null when no security rule ran.
+  A practices-only scan used to publish 100, which read as a perfect
+  security grade. `modules.practices` still holds the Platform Health score.
+  Console, HTML, and Markdown then show that module and omit the security
+  dial, the security category list, and the `score=` prefix. When both
+  modules ran, the top-level fields stay the security module and the quiet
+  line stays `score=` plus `health=`. Exit codes are unchanged: `--fail-on`
+  still ignores practices findings.

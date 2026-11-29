@@ -45,13 +45,14 @@ def render_console(
             f"api: {meta.api_version or '-'}  collected: {meta.collected_at or '-'}"
         )
     )
-    console.print(f"score: {report.score.overall} ({report.score.grade})  coverage: {report.score.coverage:.0%}")
+    if report.score is not None:
+        console.print(f"score: {report.score.overall} ({report.score.grade})  coverage: {report.score.coverage:.0%}")
     health = report.modules.get("practices")
     if health is not None:
         console.print(
             f"platform health: {health.score.overall} ({health.score.grade})  coverage: {health.score.coverage:.0%}"
         )
-    counts = report.summary.get("findings", {})
+    counts = report.active_summary().get("findings", {})
     if isinstance(counts, dict):
         parts = [f"{name}={counts.get(name, 0)}" for name in ("critical", "high", "medium", "low", "info")]
         console.print("findings: " + "  ".join(parts))
@@ -93,13 +94,23 @@ def render_console(
 
 
 def _summary_line(report: Report) -> str:
-    counts = report.summary.get("findings", {})
-    high = counts.get("high", 0) if isinstance(counts, dict) else 0
-    line = f"score={report.score.overall} grade={report.score.grade} high={high} coverage={report.score.coverage:.0%}"
     health = report.modules.get("practices")
+    if report.score is not None:
+        counts = report.active_summary().get("findings", {})
+        high = counts.get("high", 0) if isinstance(counts, dict) else 0
+        line = (
+            f"score={report.score.overall} grade={report.score.grade} high={high} coverage={report.score.coverage:.0%}"
+        )
+        if health is not None:
+            line += f" health={health.score.overall}"
+        return line
     if health is not None:
-        line += f" health={health.score.overall}"
-    return line
+        counts = health.summary.get("findings", {})
+        high = counts.get("high", 0) if isinstance(counts, dict) else 0
+        return (
+            f"health={health.score.overall} grade={health.score.grade} high={high} coverage={health.score.coverage:.0%}"
+        )
+    return "high=0 coverage=0%"
 
 
 def _top_findings(report: Report) -> list[Finding]:

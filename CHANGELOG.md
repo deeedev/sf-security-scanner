@@ -5,8 +5,9 @@
 Platform Health, a second module beside the security catalogue.
 
 - Rules carry a module, `security` or `practices`. The practices ids are BPA,
-  BPF, BPL, BPD, BPU, BPX, and BPO. The security score stays the top-level
-  score. `modules.practices` is the Platform Health score.
+  BPF, BPL, BPD, BPU, BPX, and BPO. The top-level score is the security
+  score when security ran, and null when it did not. `modules.practices` is
+  the Platform Health score.
 - `scan` and `analyze` take `--modules`. The default is both. `--fail-on`
   still looks only at security findings. `--fail-on-practices` defaults to
   none. `sfsec rules list --module practices` lists the new catalogue.

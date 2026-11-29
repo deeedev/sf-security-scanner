@@ -16,7 +16,8 @@ _SEVERITY_ORDER = (
 
 def report_to_markdown(report: Report) -> str:
     """Summary, then unsuppressed findings grouped from critical to info."""
-    lines: list[str] = ["# sfsec security report", ""]
+    title = "# sfsec security report" if report.score is not None else "# sfsec platform health report"
+    lines: list[str] = [title, ""]
     lines.extend(_meta_table(report))
     lines.extend(_summary(report))
     grouped = _grouped(report)
@@ -74,9 +75,10 @@ def _meta_table(report: Report) -> list[str]:
     rows = [
         ("Org", meta.org_name or "unknown"),
         ("Edition", edition),
-        ("Score", f"{report.score.overall} ({report.score.grade})"),
-        ("Coverage", f"{report.score.coverage:.0%}"),
     ]
+    if report.score is not None:
+        rows.append(("Score", f"{report.score.overall} ({report.score.grade})"))
+        rows.append(("Coverage", f"{report.score.coverage:.0%}"))
     health = report.modules.get("practices")
     if health is not None:
         rows.append(("Platform Health", f"{health.score.overall} ({health.score.grade})"))
@@ -99,16 +101,17 @@ def _meta_table(report: Report) -> list[str]:
 
 
 def _summary(report: Report) -> list[str]:
-    counts = report.summary.get("findings", {})
+    visible = report.active_summary()
+    counts = visible.get("findings", {})
     lines = ["## Summary", "", "| Severity | Findings |", "| --- | --- |"]
     for severity in _SEVERITY_ORDER:
         number = counts.get(severity, 0) if isinstance(counts, dict) else 0
         lines.append(f"| {severity} | {number} |")
     lines.append("")
-    rules = report.summary.get("rules", {})
+    rules = visible.get("rules", {})
     if isinstance(rules, dict) and rules:
         parts = [f"{status} {rules.get(status, 0)}" for status in ("FAIL", "PASS", "NOT_EVALUATED", "ERROR")]
-        suppressed = report.summary.get("suppressed", 0)
+        suppressed = visible.get("suppressed", 0)
         lines.append(f"Rules: {', '.join(parts)}. Suppressed findings: {suppressed}.")
         lines.append("")
     return lines

@@ -66,15 +66,22 @@ def report_to_sarif(report: Report) -> str:
                         "endTimeUtc": report.meta.generated_at,
                     }
                 ],
-                "properties": {
-                    "score": report.score.overall,
-                    "grade": report.score.grade,
-                    "coverage": report.score.coverage,
-                },
+                "properties": _properties(report),
             }
         ],
     }
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def _properties(report: Report) -> dict[str, Any]:
+    """Security score keys are present only when the security module ran."""
+    if report.score is None:
+        return {}
+    return {
+        "score": report.score.overall,
+        "grade": report.score.grade,
+        "coverage": report.score.coverage,
+    }
 
 
 def artifact_uri(item: AffectedItem) -> str | None:

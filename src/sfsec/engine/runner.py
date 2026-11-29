@@ -63,8 +63,9 @@ def analyze(
 ) -> Report:
     """Pure analysis. The default clock is the snapshot's collected_at.
 
-    Top-level score and summary are the security module. ``report.modules``
-    holds that score again plus the Platform Health score.
+    Top-level score and summary are the security module when security rules
+    ran. When they did not, both are null. ``report.modules`` holds each
+    module that ran.
     """
     from sfsec.rules import load_rules
 
@@ -130,8 +131,8 @@ def analyze(
         )
     report = Report(
         meta=_meta(snapshot, stamped),
-        score=score,
-        summary=security_summary,
+        score=score if "security" in present else None,
+        summary=security_summary if "security" in present else None,
         results=_sort_results(results),
         warnings=warnings,
         modules=module_scores,

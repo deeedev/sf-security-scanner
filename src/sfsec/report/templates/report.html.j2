@@ -140,19 +140,32 @@ a { color: var(--accent); }
   </header>
 
   <section id="summary" class="summary" aria-label="Executive summary">
+    {% if show_security %}
     <svg class="dial" viewBox="0 0 120 120" role="img" aria-label="Score {{ score }} out of 100, grade {{ grade }}">
       <circle class="dial-track" cx="60" cy="60" r="46"></circle>
       <circle class="dial-value" cx="60" cy="60" r="46" stroke-dasharray="{{ dial_filled }} {{ dial_gap }}"></circle>
       <text class="dial-score" x="60" y="58" text-anchor="middle">{{ score }}</text>
       <text class="dial-grade" x="60" y="78" text-anchor="middle">Grade {{ grade }}</text>
     </svg>
+    {% elif health_score is not none %}
+    <svg class="dial" viewBox="0 0 120 120" role="img" aria-label="Platform Health {{ health_score }} out of 100, grade {{ health_grade }}">
+      <circle class="dial-track" cx="60" cy="60" r="46"></circle>
+      <circle class="dial-value" cx="60" cy="60" r="46" stroke-dasharray="{{ health_dial_filled }} {{ health_dial_gap }}"></circle>
+      <text class="dial-score" x="60" y="58" text-anchor="middle">{{ health_score }}</text>
+      <text class="dial-grade" x="60" y="78" text-anchor="middle">Grade {{ health_grade }}</text>
+    </svg>
+    {% endif %}
     <div>
       <div class="stats">
+        {% if show_security %}
         <div class="stat"><strong>{{ grade }}</strong><span class="muted">Security</span></div>
+        {% endif %}
         {% if health_score is not none %}
         <div class="stat"><strong>{{ health_score }}</strong><span class="muted">Platform Health {{ health_grade }}</span></div>
         {% endif %}
+        {% if coverage_label %}
         <div class="stat"><strong>{{ coverage_label }}</strong><span class="muted">Coverage</span></div>
+        {% endif %}
         <div class="stat"><strong>{{ severity_total }}</strong><span class="muted">Findings</span></div>
       </div>
       <div class="bar" role="img" aria-label="Findings by severity">
@@ -171,6 +184,7 @@ a { color: var(--accent); }
     </div>
   </section>
 
+  {% if show_security %}
   <section id="categories">
     <h2>Security category scores</h2>
     {% if categories %}
@@ -187,6 +201,7 @@ a { color: var(--accent); }
     <p class="muted">No category scores.</p>
     {% endif %}
   </section>
+  {% endif %}
 
   {% if health_categories %}
   <section id="platform-health">

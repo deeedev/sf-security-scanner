@@ -820,13 +820,14 @@ skipped, is `docs/BEST_PRACTICES_RESEARCH.md`.
 - `--fail-on` looks only at findings whose module is not `practices`.
   `--fail-on-practices` looks only at practices findings and defaults to
   none. Either threshold exits 1. `--fail-on-new` still applies to both.
-- The top-level `score` and `summary` stay the security module, so an old
-  consumer still reads a security score. `modules.security` repeats that
-  score when security rules ran. `modules.practices` is the Platform Health
-  score, graded with the same formula and its own categories. An empty
-  security selection still scores 100 with coverage 1.0.
-- Reports keep both modules visible. The quiet line keeps the `score=`
-  prefix and appends `health=` when practices ran. CSV adds `module` as the
+- The top-level `score` and `summary` are the security module when security
+  rules ran, and JSON `null` when they did not. `modules.security` repeats
+  that score when security rules ran. `modules.practices` is the Platform
+  Health score, graded with the same formula and its own categories. A
+  practices-only run does not publish a security score of 100.
+- Reports show the modules that ran. The quiet line keeps the `score=`
+  prefix and appends `health=` when both ran. A practices-only run prints
+  `health=` and does not print `score=`. CSV adds `module` as the
   last column. HTML has a module filter and a Platform Health card. SARIF
   results carry `properties.module`, and BPA and BPX findings get the same
   physical locations as CODE findings. JSON adds `modules` and

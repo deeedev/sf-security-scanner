@@ -156,9 +156,9 @@ sentence above is the phase-3 boundary; later phases did run against
 
 Rules have a `module` of `security` or `practices`. The runner scores each
 module with the same formula. `Report.score` and `Report.summary` are the
-security module only. `Report.modules` holds `Security` and `Platform
-Health` when those modules were selected. A module that was not selected is
-absent, not scored as empty.
+security module when security rules ran, and null when they did not.
+`Report.modules` holds `Security` and `Platform Health` when those modules
+were selected. A module that was not selected is absent, not scored as empty.
 
 `--fail-on` reads security findings. `--fail-on-practices` reads practices
 findings and defaults to off. `--modules` defaults to both.
