@@ -222,40 +222,6 @@ a { color: var(--accent); }
     </div>
   </section>
 
-  {% if show_security %}
-  <section id="categories">
-    <h2>Security category scores</h2>
-    {% if categories %}
-    <ul class="cards">
-      {% for card in categories %}
-      <li>
-        <span class="card-grade">{{ card.grade }}</span>
-        <strong>{{ card.score }}</strong>
-        <span>{{ card.name }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted">No category scores.</p>
-    {% endif %}
-  </section>
-  {% endif %}
-
-  {% if health_categories %}
-  <section id="platform-health">
-    <h2>Platform Health</h2>
-    <ul class="cards">
-      {% for card in health_categories %}
-      <li>
-        <span class="card-grade">{{ card.grade }}</span>
-        <strong>{{ card.score }}</strong>
-        <span>{{ card.name }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-
   <section id="findings">
     <h2>Review</h2>
     <p class="muted">Select a row to read the gap, severity, evidence, and feedback. Up and Down move. Slash focuses search.</p>
@@ -402,6 +368,40 @@ a { color: var(--accent); }
     <p>No findings.</p>
     {% endif %}
   </section>
+
+  {% if show_security %}
+  <section id="categories">
+    <h2>Security category scores</h2>
+    {% if categories %}
+    <ul class="cards">
+      {% for card in categories %}
+      <li>
+        <span class="card-grade">{{ card.grade }}</span>
+        <strong>{{ card.score }}</strong>
+        <span>{{ card.name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No category scores.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if health_categories %}
+  <section id="platform-health">
+    <h2>Platform Health</h2>
+    <ul class="cards">
+      {% for card in health_categories %}
+      <li>
+        <span class="card-grade">{{ card.grade }}</span>
+        <strong>{{ card.score }}</strong>
+        <span>{{ card.name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
   <section id="not-evaluated">
     <h2>Not evaluated</h2>
