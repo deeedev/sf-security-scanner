@@ -158,6 +158,9 @@ def test_unlicensed_features_are_not_evaluated(tmp_path: Path) -> None:
     assert "TwoFactorMethodsInfo" in (by_id["AUTH-001"].reason or "")
     assert by_id["HC-001"].status == Status.NOT_EVALUATED
     assert "Modify All Data" in (by_id["HC-001"].reason or "")
+    assert by_id["DATA-003"].status == Status.NOT_EVALUATED
+    assert "Shield Platform Encryption not licensed" in (by_id["DATA-003"].reason or "")
+    assert "NOT_FOUND" not in (by_id["DATA-003"].reason or "")
     assert all(item.status != Status.ERROR for item in report.results)
 
 

@@ -448,7 +448,8 @@ def check_object_view_all(ctx: RuleContext) -> RuleOutcome:
     requires=_REQUIRES,
     description=(
         "Active users who hold PermissionsBypassMFAForUiLogins. "
-        "The rule is not evaluated when that field is absent from every permission set in the snapshot."
+        "When that field is absent from describe, the rule is not evaluated: the permission is not present "
+        "in this org's API version/edition."
     ),
     risk=(
         "A bypass permission lets the user sign in to the UI with a password alone, which removes the MFA control the "
@@ -464,7 +465,7 @@ def check_object_view_all(ctx: RuleContext) -> RuleOutcome:
 def check_mfa_bypass(ctx: RuleContext) -> RuleOutcome:
     """Missing field means the org's describe did not expose it. An explicit false is a pass."""
     if not has_field(ctx.records("permission_sets"), _BYPASS):
-        return skip("PermissionsBypassMFAForUiLogins was not in the snapshot")
+        return skip("permission not present in this org's API version/edition")
     holders = users_with(ctx, _BYPASS)
     if not holders:
         return done()

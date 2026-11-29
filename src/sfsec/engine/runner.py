@@ -256,6 +256,10 @@ def _missing_datasets(rule: Rule, context: RuleContext, permissions: dict[str, s
             continue
         why = reason or status
         permission = permissions.get(name)
+        if name == "encryption_secrets" and _shield_unlicensed(why):
+            hint = f" (needs {permission})" if permission else ""
+            parts.append(f"encryption_secrets: Shield Platform Encryption not licensed{hint}")
+            continue
         hint = f" (needs {permission})" if permission else ""
         feature = _FEATURE_HINTS.get(name, "")
         if feature and feature not in why:
@@ -264,6 +268,14 @@ def _missing_datasets(rule: Rule, context: RuleContext, permissions: dict[str, s
     if not parts:
         return None
     return "not evaluated; missing dataset " + "; ".join(parts)
+
+
+def _shield_unlicensed(reason: str) -> bool:
+    """NOT_FOUND on TenantSecret means Shield is not licensed, not a generic miss."""
+    upper = reason.upper()
+    if "INSUFFICIENT_ACCESS" in upper:
+        return False
+    return any(token in upper for token in ("NOT_FOUND", "FUNCTIONALITY_NOT_ENABLED", "INVALID_TYPE", "NOT LICENSED"))
 
 
 def _coerce(value: RuleOutcome | Iterable[Finding] | None) -> RuleOutcome:

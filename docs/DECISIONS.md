@@ -876,3 +876,22 @@ text strip email addresses as well as session ids and bearer tokens.
   `SFSEC_Scanner`. A dataset that describes successfully does not get that
   sentence. SecuritySettings missing from `describeMetadata` still says a
   scan can read fullName `Security`.
+
+## Phase 7 — Shield and the MFA bypass permission
+
+- DATA-003 stays `NOT_EVALUATED` when `encryption_secrets` is unavailable
+  because of `NOT_FOUND`, `INVALID_TYPE`, `FUNCTIONALITY_NOT_ENABLED`, or
+  text that already says the feature is not licensed. The reason is
+  `Shield Platform Encryption not licensed`, not the raw `NOT_FOUND`.
+  `INSUFFICIENT_ACCESS` stays a permission failure and does not use that
+  sentence. An `ok` dataset with no active secret is still the informational
+  finding.
+- PRIV-010 is `NOT_EVALUATED` with reason `permission not present in this
+  org's API version/edition` when `PermissionsBypassMFAForUiLogins` is
+  absent from every permission-set record. That is what describe-intersect
+  does when the field is not on the org. An explicit false is still a pass.
+- Scratch feature `TransactionSecurity` is not a valid Features value.
+  The Dev Hub returned `INVALID_INPUT: TransactionSecurity is not a valid
+  Features value.` The Experience Cloud definition requests `EventLogFile`
+  and `PlatformEncryption` without that name. Acceptance of those two is
+  recorded with the org.

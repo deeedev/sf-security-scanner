@@ -1123,7 +1123,7 @@ One finding per permission set that has at least one active assignee, does not g
 - **Requires:** permission_sets, permission_set_assignments, users
 - **Tags:** mfa
 
-Active users who hold PermissionsBypassMFAForUiLogins. The rule is not evaluated when that field is absent from every permission set in the snapshot.
+Active users who hold PermissionsBypassMFAForUiLogins. When that field is absent from describe, the rule is not evaluated: the permission is not present in this org's API version/edition.
 
 **Risk.** A bypass permission lets the user sign in to the UI with a password alone, which removes the MFA control the rest of the org relies on.
 
