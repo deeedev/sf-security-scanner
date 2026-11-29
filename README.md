@@ -642,9 +642,11 @@ emails, or real org ids. Do not commit `reports/`, `sfsec-report-*/`, or
 Coverage fails under 90%. mypy is strict. The pytest dev dependency is 9.0.3
 or newer. CI runs those checks. The `package` job builds a wheel and smokes
 `sfsec version` plus `sfsec analyze` on
-`tests/fixtures/snapshots/insecure_org.json`. How to change the tool without
-weakening those guarantees is [CONTRIBUTING.md](CONTRIBUTING.md). Report a
-vulnerability through GitHub private security advisories, as
+`tests/fixtures/snapshots/insecure_org.json`. SARIF from that fixture is
+uploaded only on a push to `main`. A tag `vX.Y.Z` that matches `sfsec version`
+publishes that same wheel. How to open a pull request, what review `main`
+requires, and how to cut that tag are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Report a vulnerability through GitHub private security advisories, as
 [SECURITY.md](SECURITY.md) describes. Do not open a public issue that
 contains a snapshot, a report, a token, a session id, a username, or an org id.
 
