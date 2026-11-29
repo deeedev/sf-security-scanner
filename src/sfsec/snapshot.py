@@ -200,7 +200,7 @@ def _write_private(path: Path, text: str) -> None:
             handle.write(text)
         if _is_symlink(path):
             raise ConfigError(f"refusing to write through symlink {path}")
-        tmp.replace(path)
+        os.replace(tmp, path)  # noqa: PTH105 - Path.replace bypasses os.replace on 3.10, breaking interrupt tests
         path.chmod(0o600)
     except BaseException:
         if tmp.exists():
