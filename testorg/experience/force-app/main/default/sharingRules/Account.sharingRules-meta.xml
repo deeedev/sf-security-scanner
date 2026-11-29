@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SharingRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sharingGuestRules>
+        <fullName>SFSEC_Vuln_Guest_Account</fullName>
+        <accessLevel>Read</accessLevel>
+        <criteriaItems>
+            <field>Name</field>
+            <operation>notEqual</operation>
+            <value>SFSEC_NO_MATCH</value>
+        </criteriaItems>
+        <label>SFSEC Vuln Guest Account</label>
+        <sharedTo>
+            <guestUser>SFSEC_Vuln_Site</guestUser>
+        </sharedTo>
+        <includeHVUOwnedRecords>false</includeHVUOwnedRecords>
+    </sharingGuestRules>
+</SharingRules>

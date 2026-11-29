@@ -250,7 +250,9 @@ def _shared_flags(value: Any) -> set[str]:
         return set()
     flags: set[str] = set()
     for key, item in value.items():
+        # The element name is the audience. The text is the specific user or role.
         if isinstance(item, str) and item and not as_true(item):
+            flags.add(_access_kind(key))
             flags.add(_access_kind(item))
         elif as_true(item) or item == "" or item is True:
             flags.add(_access_kind(key))

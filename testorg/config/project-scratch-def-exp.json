@@ -1,0 +1,19 @@
+{
+  "orgName": "sfsec exp",
+  "edition": "Developer",
+  "features": [
+    "Communities",
+    "ExperienceBundle",
+    "Sites",
+    "PlatformEncryption",
+    "EventLogFile"
+  ],
+  "settings": {
+    "communitiesSettings": {
+      "enableNetworksEnabled": true
+    },
+    "sharingSettings": {
+      "enableExternalSharingModel": true
+    }
+  }
+}
