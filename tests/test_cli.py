@@ -200,6 +200,15 @@ def test_scan_and_diff_help_list_the_phase_3_flags() -> None:
     assert "json" in diff.output
 
 
+def test_analyze_without_out_writes_report_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = RUNNER.invoke(cli, ["analyze", str(ROOT / "hardened_org.json"), "--format", "json"])
+    assert result.exit_code == 0
+    report = tmp_path / "report.json"
+    assert report.is_file()
+    assert report.stat().st_mode & 0o777 == 0o600
+
+
 def test_analyze_writes_every_report_format(tmp_path: Path) -> None:
     destination = tmp_path / "out"
     result = RUNNER.invoke(
@@ -325,6 +334,14 @@ def test_scan_collects_and_writes_reports(tmp_path: Path, monkeypatch: pytest.Mo
         cli, ["scan", "--instance-url", INSTANCE, "--concurrency", "0", "--out", str(tmp_path / "x")]
     )
     assert limits.exit_code == 2
+    records = RUNNER.invoke(
+        cli, ["scan", "--instance-url", INSTANCE, "--max-records", "0", "--out", str(tmp_path / "y")]
+    )
+    assert records.exit_code == 2
+    blocking = tmp_path / "not-a-directory"
+    blocking.write_text("x", encoding="utf-8")
+    occupied = RUNNER.invoke(cli, ["scan", "--instance-url", INSTANCE, "--out", str(blocking), "--format", "json"])
+    assert occupied.exit_code == 2
 
 
 def test_scan_default_directory_and_no_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
