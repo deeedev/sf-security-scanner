@@ -189,9 +189,10 @@ def _write_private(path: Path, text: str) -> None:
     """Write via a temp file in the same directory, then os.replace.
 
     An interrupt before the replace leaves the previous file untouched and
-    deletes the temp file. O_NOFOLLOW is applied when opening the temp file
-    is not enough: the destination and its parent are rejected when they are
-    symlinks, so the replace cannot follow one.
+    deletes the temp file. mkstemp creates the temp file with O_EXCL and mode
+    0600. The destination and its parent are rejected when they are symlinks,
+    so the replace cannot follow one. ``os.fchmod`` is missing on Windows before
+    Python 3.13; there the mkstemp mode and the final chmod apply.
     """
     if _is_symlink(path):
         raise ConfigError(f"refusing to write through symlink {path}")
@@ -202,7 +203,8 @@ def _write_private(path: Path, text: str) -> None:
     fd, tmp_name = tempfile.mkstemp(prefix=".sfsec-", suffix=".tmp", dir=parent)
     tmp = Path(tmp_name)
     try:
-        os.fchmod(fd, 0o600)
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
         if _is_symlink(path):

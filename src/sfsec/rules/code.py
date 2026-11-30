@@ -178,7 +178,8 @@ def check_crud(ctx: RuleContext) -> RuleOutcome:
     ),
     description=(
         "Scans raw Apex, Visualforce, Aura, and LWC source for cloud tokens, private "
-        "keys, bearer tokens, and assignments to password or secret variables. "
+        "keys, bearer and Basic auth headers, credentials in request bodies, and assignments "
+        "to password, secret, token, or API key variables. "
         "Reported values keep only the first four characters."
     ),
     risk=(

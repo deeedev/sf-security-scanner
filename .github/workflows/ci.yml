@@ -9,11 +9,17 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python-version: "3.10"
+          - os: macos-latest
+            python-version: "3.14"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -29,6 +35,29 @@ jobs:
         run: mypy src/sfsec
       - name: Pytest
         run: pytest -q --cov=sfsec
+
+  windows-smoke:
+    # The unit tests assert POSIX permission bits, so Windows runs the real write path
+    # end to end instead. Python 3.10 has no os.fchmod on Windows; 3.14 does.
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install .
+      - name: Analyze a snapshot
+        shell: bash
+        run: |
+          sfsec version
+          sfsec analyze tests/fixtures/snapshots/insecure_org.json --format json,html,sarif,md,csv --out "$RUNNER_TEMP/sfsec-out" --fail-on none --no-open
+          test -s "$RUNNER_TEMP/sfsec-out/report.json"
+          test -s "$RUNNER_TEMP/sfsec-out/report.html"
 
   audit:
     runs-on: ubuntu-latest

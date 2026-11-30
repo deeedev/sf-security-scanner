@@ -30,6 +30,16 @@ def test_output_dir_mode_refuses_symlinks_and_nonempty(tmp_path) -> None:
         prepare_output_dir(link, overwrite=True)
 
 
+def test_private_write_works_without_os_fchmod(tmp_path, monkeypatch) -> None:
+    """Windows before Python 3.13 has no os.fchmod. The write must not depend on it."""
+    monkeypatch.delattr(os, "fchmod", raising=False)
+    target = tmp_path / "report.json"
+    write_private_text(target, "hello")
+    assert target.read_text(encoding="utf-8") == "hello"
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert [path.name for path in tmp_path.iterdir()] == ["report.json"]
+
+
 def test_private_write_is_atomic_mode_0600_and_refuses_symlinks(tmp_path, monkeypatch) -> None:
     target = tmp_path / "report.json"
     write_private_text(target, "hello")

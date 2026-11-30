@@ -137,3 +137,27 @@ def test_analyzers_skip_oversized_bodies_and_finish_a_pathological_one() -> None
     debug_hits(payload)
     find_secrets(payload)
     assert time.perf_counter() - started < 2
+
+
+def test_secrets_cover_camel_case_names_request_bodies_and_basic_auth() -> None:
+    cases = {
+        "String clientSecret = 'abcd1234efgh';": ("assignment", "abcd1234efgh"),
+        "String accessToken = '00Dxx0000001gPL';": ("assignment", "00Dxx0000001gPL"),
+        "req.setBody('grant_type=password&client_secret=ABCDEF123456');": ("form_param", "ABCDEF123456"),
+        "req.setHeader('Authorization', 'Basic dXNlcjpwYXNzd29yZA==');": ("basic_auth", "dXNlcjpwYXNzd29yZA=="),
+    }
+    for source, (pattern, secret) in cases.items():
+        hits = find_secrets(source)
+        assert [(hit["pattern"], hit["secret"]) for hit in hits] == [(pattern, secret)], source
+        assert secret not in hits[0]["masked"]
+
+
+def test_secrets_skip_urls_short_values_and_concatenation() -> None:
+    for source in (
+        "String tokenEndpoint = 'https://login.salesforce.com/services/oauth2/token';",
+        "String tokenType = 'Bearer';",
+        "String passwordLabel = 'Enter your password';",
+        "req.setBody('grant_type=password&client_secret=' + secretValue);",
+        "req.setHeader('Authorization', 'Basic ' + EncodingUtil.base64Encode(blob));",
+    ):
+        assert find_secrets(source) == [], source
