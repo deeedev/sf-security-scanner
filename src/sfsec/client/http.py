@@ -2,6 +2,8 @@
 
 The transport allows GET, plus POST only to /services/Soap/m/<version> when the body
 operation is listMetadata, readMetadata, or describeMetadata. SOQL must start with SELECT.
+``get()`` also restricts GET to a path allowlist. Query and describe calls, and the
+``nextRecordsUrl`` pages they follow, use the same-origin check but not that allowlist.
 An absolute URL is sent only when it is https and its host and port are the instance
 URL, so the access token never leaves that host.
 """
@@ -381,7 +383,7 @@ class SalesforceClient:
             if self._is_daily_limit(response):
                 self.daily_limit_exhausted = True
                 raise DailyApiLimitExceeded(self._error_message(response))
-            fault = _soap_fault_error(response)
+            fault = _soap_fault_error(response, self._secrets())
             if fault is not None:
                 raise fault
             if _should_retry(response):
@@ -502,7 +504,7 @@ def _assert_select(soql: str) -> None:
         raise ReadOnlyViolation("SOQL must start with SELECT")
 
 
-def _soap_fault_error(response: httpx.Response) -> SalesforceApiError | None:
+def _soap_fault_error(response: httpx.Response, secrets: tuple[str, ...] = ()) -> SalesforceApiError | None:
     """Turn an HTTP error that is a SOAP Fault into a short API error.
 
     Successful JSON is left alone. ObjectPermissions describe contains the
@@ -518,7 +520,7 @@ def _soap_fault_error(response: httpx.Response) -> SalesforceApiError | None:
     except SalesforceApiError as exc:
         if exc.error_code == "SOAP_PARSE":
             return None
-        return SalesforceApiError(exc.status, exc.error_code, scrub_text(exc.message))
+        return SalesforceApiError(exc.status, exc.error_code, scrub_text(exc.message, secrets))
     except Exception:
         return None
     return None

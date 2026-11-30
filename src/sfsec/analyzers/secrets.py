@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from typing import TypedDict
 
 from sfsec.analyzers.limits import over_source_limit
@@ -19,6 +20,23 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "assignment",
         re.compile(r"(?i)\b(?:password|passwd|secret|api_?key|token|client_secret)\s*=\s*'([^']{6,})'"),
     ),
+    # camelCase and compound names such as clientSecret, accessToken, or DB_PASSWORD_VALUE.
+    # Longer, whitespace-free values only, and URLs are skipped, so tokenEndpoint = 'https://...'
+    # and tokenType = 'Bearer' are not reported. Name parts are bounded so a huge identifier
+    # cannot backtrack quadratically.
+    (
+        "assignment",
+        re.compile(r"(?i)\b\w{0,40}(?:password|passwd|secret|api_?key|token)\w{0,40}\s*=\s*'(?![^']*://)([^'\s]{8,})'"),
+    ),
+    # key=value pairs inside a string, for example an OAuth password-grant request body.
+    (
+        "form_param",
+        re.compile(
+            r"(?i)(?:^|[?&'\"])(?:client_secret|password|passwd|api_?key|access_token|refresh_token)"
+            r"=([^&'\"\s]{6,})"
+        ),
+    ),
+    ("basic_auth", re.compile(r"\bBasic\s+([A-Za-z0-9+/]{12,}={0,2})")),
 )
 
 
@@ -39,21 +57,27 @@ class SecretHit(TypedDict):
 
 
 def find_secrets(source: str) -> list[SecretHit]:
-    """Non-overlapping hits. Assignment matches mask the quoted value, not the keyword.
+    """Non-overlapping hits. A pattern with a capture group masks that group, not the keyword.
 
     Bodies over the source cap return no hits.
     """
     if over_source_limit(source):
         return []
-    occupied: list[tuple[int, int]] = []
+    # Accepted spans never overlap, so starts and ends are both sorted and one bisect
+    # finds the only span that could overlap. A linear scan was quadratic in hit count.
+    starts: list[int] = []
+    ends: list[int] = []
     found: list[SecretHit] = []
     for name, pattern in SECRET_PATTERNS:
         for match in pattern.finditer(source):
-            span = match.span()
-            if any(span[0] < end and span[1] > start for start, end in occupied):
+            begin, finish = match.span()
+            index = bisect_right(ends, begin)
+            if index < len(starts) and starts[index] < finish:
                 continue
-            occupied.append(span)
-            secret = match.group(1) if name == "assignment" and match.lastindex else match.group(0)
+            starts.insert(index, begin)
+            ends.insert(index, finish)
+            span = (begin, finish)
+            secret = match.group(1) if match.lastindex else match.group(0)
             found.append(
                 {
                     "pattern": name,

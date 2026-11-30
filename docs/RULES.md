@@ -1253,7 +1253,7 @@ SOQL or DML inside an @AuraEnabled, @RemoteAction, @InvocableMethod, webservice,
 - **Requires:** apex_classes, apex_triggers, visualforce_pages, visualforce_components, aura_sources, lwc_sources
 - **Tags:** secrets
 
-Scans raw Apex, Visualforce, Aura, and LWC source for cloud tokens, private keys, bearer tokens, and assignments to password or secret variables. Reported values keep only the first four characters.
+Scans raw Apex, Visualforce, Aura, and LWC source for cloud tokens, private keys, bearer and Basic auth headers, credentials in request bodies, and assignments to password, secret, token, or API key variables. Reported values keep only the first four characters.
 
 **Risk.** A secret in source is copied into every sandbox, git history, and debug log. Anyone who can read the class can use the credential.
 

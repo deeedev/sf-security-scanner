@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- CODE-004 finds secrets assigned to camelCase or compound names
+  (`clientSecret`, `accessToken`, `DB_PASSWORD`), credentials in request
+  bodies (`client_secret=`, `password=`), and `Basic` auth headers. URLs,
+  short values, and concatenated values are not reported.
+- Secret matching no longer slows down quadratically on sources with many
+  matches.
+- Writing reports and snapshots works on Windows with Python 3.10 to 3.12,
+  which have no `os.fchmod`. CI adds macOS tests and a Windows smoke run.
+- Release: PyPI publishing uses trusted publishing only, the tag must be on
+  `main`, and pip-audit and bandit run before upload.
+- SOAP fault messages are scrubbed of the current access token as well as
+  session-id patterns.
+
 ## 0.3.1
 
 Local HTML review.
