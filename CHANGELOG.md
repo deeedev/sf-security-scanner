@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Claude Code plugin and agent skill. The repo is now a plugin marketplace
+  (`.claude-plugin/marketplace.json`) with an `sfsec` plugin whose
+  `org-security-scan` skill runs scans, triages findings with a bundled
+  standard-library script, and drafts fixes, suppressions, and CI gates.
 - CODE-004 finds secrets assigned to camelCase or compound names
   (`clientSecret`, `accessToken`, `DB_PASSWORD`), credentials in request
   bodies (`client_secret=`, `password=`), and `Basic` auth headers. URLs,

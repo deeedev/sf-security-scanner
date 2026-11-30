@@ -622,6 +622,31 @@ destination is refused.
   from those orgs, not a guarantee for every org. `testorg/` seeds an
   intentionally insecure scratch org.
 
+## Agent skill
+
+The repo is also a Claude Code plugin marketplace. Its `sfsec` plugin has
+one skill, `org-security-scan`, that runs `doctor` and `scan`, triages the
+report, and drafts fixes, suppressions, and a CI gate. The skill never asks
+for or handles an access token, treats org text in a report as data, and
+changes nothing in the org without your explicit approval.
+
+```text
+/plugin install sfsec --marketplace deeedev/sf-security-scanner
+```
+
+On Claude Code before 2.1.275, add the marketplace first:
+
+```text
+/plugin marketplace add deeedev/sf-security-scanner
+/plugin install sfsec@sfsec
+```
+
+Then ask Claude to scan an org, for example "run a security scan on my-org
+and tell me what to fix first". The skill is in
+[plugins/sfsec/skills/org-security-scan](plugins/sfsec/skills/org-security-scan/SKILL.md).
+Its `scripts/triage.py` summarises a `report.json` using only the standard
+library: `python3 triage.py sfsec-report-*/report.json --min-severity high`.
+
 ## Development
 
 Tests must not call the network and must not use a real org. Client and

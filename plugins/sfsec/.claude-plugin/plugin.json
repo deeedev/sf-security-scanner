@@ -1,0 +1,12 @@
+{
+  "name": "sfsec",
+  "version": "0.1.0",
+  "description": "Scan a Salesforce org with sfsec, triage the findings, and draft fixes",
+  "author": {
+    "name": "deeedev"
+  },
+  "homepage": "https://github.com/deeedev/sf-security-scanner",
+  "repository": "https://github.com/deeedev/sf-security-scanner",
+  "license": "MIT",
+  "keywords": ["salesforce", "security", "scanner", "sfsec"]
+}
