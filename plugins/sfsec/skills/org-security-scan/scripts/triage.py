@@ -53,7 +53,11 @@ def triage(
     limit: int = 25,
     include_suppressed: bool = False,
 ) -> dict[str, Any]:
-    """Reduce a report to the parts needed to decide what to fix."""
+    """Reduce a report to the parts needed to decide what to fix.
+
+    ``gaps`` always lists every NOT_EVALUATED or ERROR rule: results carry no
+    module, so ``module`` filters findings only.
+    """
     floor = RANK[min_severity]
     findings: list[dict[str, Any]] = []
     gaps: list[dict[str, str]] = []
@@ -71,13 +75,16 @@ def triage(
         for finding in result.get("findings", []):
             if module and finding.get("module", "security") != module:
                 continue
+            severity = finding.get("severity")
+            # An unknown severity ranks as info so a newer report never hides a finding.
+            if severity not in RANK:
+                severity = "info"
+            if RANK[severity] > floor:
+                continue
             if finding.get("suppressed"):
                 suppressed += 1
                 if not include_suppressed:
                     continue
-            severity = finding.get("severity", "info")
-            if RANK.get(severity, len(SEVERITIES)) > floor:
-                continue
             affected = finding.get("affected") or []
             findings.append(
                 {
@@ -96,12 +103,12 @@ def triage(
                     "suppressed": bool(finding.get("suppressed")),
                 }
             )
-    findings.sort(key=lambda item: (RANK.get(item["severity"], len(SEVERITIES)), item["rule_id"]))
+    findings.sort(key=lambda item: (RANK[item["severity"]], item["rule_id"]))
     meta = report.get("meta") or {}
     modules = {
         name: {
             "score": (entry.get("score") or {}).get("overall"),
-            "grade": (entry.get("score") or {}).get("grade"),
+            "grade": clean((entry.get("score") or {}).get("grade"), 4),
             "coverage": (entry.get("score") or {}).get("coverage"),
         }
         for name, entry in (report.get("modules") or {}).items()
@@ -119,7 +126,7 @@ def triage(
         },
         "security": {
             "score": score.get("overall"),
-            "grade": score.get("grade"),
+            "grade": clean(score.get("grade"), 4),
             "coverage": score.get("coverage"),
         },
         "modules": modules,
@@ -161,7 +168,9 @@ def render(summary: dict[str, Any]) -> str:
     if practices and practices["score"] is not None:
         lines.append(f"Platform Health: {practices['score']} ({practices['grade']})")
     counts = ", ".join(f"{summary['counts'][name]} {name}" for name in SEVERITIES)
-    lines.append(f"Findings shown: {summary['total_findings']} ({counts}); suppressed: {summary['suppressed']}")
+    lines.append(
+        f"Findings: {summary['total_findings']} ({counts}); suppressed at this severity: {summary['suppressed']}"
+    )
     if summary["diff"]:
         diff = summary["diff"]
         lines.append(

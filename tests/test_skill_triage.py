@@ -71,3 +71,24 @@ def test_plugin_manifests_agree_and_skill_has_frontmatter() -> None:
     assert front is not None
     assert front["name"] == SKILL.name
     assert len(front["description"]) <= 1024
+
+
+def test_triage_keeps_unknown_severity_and_counts_suppressed_within_the_filter() -> None:
+    triage = _triage_module()
+    report = {
+        "results": [
+            {
+                "rule_id": "NEW-001",
+                "status": "FAIL",
+                "findings": [
+                    {"rule_id": "NEW-001", "severity": "urgent", "title": "From a newer sfsec"},
+                    {"rule_id": "LOW-001", "severity": "low", "suppressed": True},
+                ],
+            }
+        ]
+    }
+    everything = triage.triage(report)
+    assert [item["rule_id"] for item in everything["findings"]] == ["NEW-001"]
+    assert everything["findings"][0]["severity"] == "info"
+    assert everything["suppressed"] == 1
+    assert triage.triage(report, min_severity="high")["suppressed"] == 0

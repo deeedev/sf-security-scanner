@@ -39,7 +39,11 @@ short prioritised list, and help fix what matters.
 ### 1. Preflight
 
 1. Check the tools: `sfsec version` and `sf --version`. If `sfsec` is missing,
-   install it with `pipx install git+https://github.com/deeedev/sf-security-scanner`.
+   ask before installing it, and pin a release tag rather than the moving
+   `main` branch:
+   `pipx install git+https://github.com/deeedev/sf-security-scanner@vX.Y.Z`.
+   List the tags with
+   `git ls-remote --tags https://github.com/deeedev/sf-security-scanner`.
    It needs Python 3.10 or newer. If `sf` is missing, point the user to the
    Salesforce CLI install page.
 2. Find the org alias with `sf org list`. If the org isn't there, the user
@@ -85,7 +89,8 @@ Do not read `report.json` whole; it can be large. Run the bundled script:
 python3 scripts/triage.py sfsec-report-<alias>-<YYYYMMDD>/report.json
 ```
 
-Run it from this skill's directory, or give the script's full path. It prints
+The script is in `scripts/` under this skill's base directory; give its full
+path. It prints
 the org, scores, coverage gaps, and unsuppressed findings ranked by severity.
 Options: `--min-severity high`, `--module security`, `--limit 50`,
 `--include-suppressed`, `--json`.
