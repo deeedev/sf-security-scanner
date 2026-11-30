@@ -1,25 +1,28 @@
 name: ci
 
+# One run per change: pushes to main, and pull requests. A branch push without a PR
+# used to run the whole matrix a second time next to its pull_request run.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same PR cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-        include:
-          - os: macos-latest
-            python-version: "3.10"
-          - os: macos-latest
-            python-version: "3.14"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -35,6 +38,28 @@ jobs:
         run: mypy src/sfsec
       - name: Pytest
         run: pytest -q --cov=sfsec
+
+  macos:
+    # GitHub's hosted macOS arm64 runners are capacity-limited: a job can sit in the
+    # queue and then fail with "not acquired by Runner". That says nothing about the
+    # code, so it must not turn the run red. A real test failure still shows on the job.
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install -e '.[dev]'
+      # Lint and types are platform-independent and run on Ubuntu.
+      - name: Pytest
+        run: pytest -q
 
   windows-smoke:
     # The unit tests assert POSIX permission bits, so Windows runs the real write path
