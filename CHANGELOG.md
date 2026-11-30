@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CI runs once per change (pushes to `main` and pull requests, not both for
+  the same branch), cancels superseded PR runs, and no longer fails when
+  GitHub has no macOS runner available. macOS tests still run and report.
 - Claude Code plugin and agent skill. The repo is now a plugin marketplace
   (`.claude-plugin/marketplace.json`) with an `sfsec` plugin whose
   `org-security-scan` skill runs scans, triages findings with a bundled
