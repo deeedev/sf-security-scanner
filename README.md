@@ -7,6 +7,10 @@ network. The same snapshot and the same config produce the same JSON report,
 except `generated_at`, which is the time the report was built. `duration_ms`
 is always `0`. The analysis clock defaults to `meta.collected_at`.
 
+Why it exists, and how it maps to the 2025–26 Salesforce data thefts, is in
+the article [Salesforce wasn't breached. The config was. So I built a
+scanner.](https://www.linkedin.com/pulse/salesforce-wasnt-breached-config-so-i-built-scanner-deepankar-tiwari-x2jzc) on LinkedIn.
+
 Two modules run unless you narrow them:
 
 - **security** is the org security catalogue. It owns the top-level score
