@@ -1,0 +1,14 @@
+{
+  "name": "sfsec",
+  "description": "Agent skills for sfsec, the read-only Salesforce org security scanner",
+  "owner": {
+    "name": "deeedev"
+  },
+  "plugins": [
+    {
+      "name": "sfsec",
+      "source": "./plugins/sfsec",
+      "description": "Scan a Salesforce org with sfsec, triage the findings, and draft fixes"
+    }
+  ]
+}
